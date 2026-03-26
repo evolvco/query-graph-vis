@@ -1,0 +1,458 @@
+{
+  "templateTypes": {
+    "string": {
+      "category": "primitive",
+      "label": "String",
+      "valueShape": "string",
+      "description": "Static or interpolated string value",
+      "fields": {
+        "value": {
+          "type": "string",
+          "templateInjection": true,
+          "sources": ["literal", "params", "priorSteps", "config", "builtins"],
+          "description": "String value. Supports :param and {{variable}} syntax."
+        }
+      },
+      "output": "string",
+      "externalRefs": []
+    },
+    "number": {
+      "category": "primitive",
+      "label": "Number",
+      "valueShape": "number",
+      "description": "Static numeric value",
+      "fields": {
+        "value": {
+          "type": "number",
+          "templateInjection": false,
+          "sources": ["literal"],
+          "description": "Numeric literal."
+        }
+      },
+      "output": "number",
+      "externalRefs": []
+    },
+    "simple-list": {
+      "category": "primitive",
+      "label": "Simple List",
+      "valueShape": "array",
+      "description": "Array of strings or numbers",
+      "fields": {
+        "value": {
+          "type": "array<string|number>",
+          "templateInjection": true,
+          "sources": ["literal", "params", "priorSteps"],
+          "description": "Array items can contain template strings."
+        }
+      },
+      "output": "array<string|number>",
+      "externalRefs": []
+    },
+    "object": {
+      "category": "primitive",
+      "label": "Object",
+      "valueShape": "object",
+      "description": "Static or interpolated JSON object",
+      "fields": {
+        "value": {
+          "type": "Record<string, any>",
+          "templateInjection": true,
+          "sources": ["literal", "params", "priorSteps", "config", "builtins"],
+          "description": "All nested string values support template injection."
+        }
+      },
+      "output": "object",
+      "externalRefs": []
+    },
+    "name-value-pair-list": {
+      "category": "primitive",
+      "label": "Name-Value Pair List",
+      "valueShape": "array<{label, value}>",
+      "description": "Array of {label, value} pairs for dropdowns/selects",
+      "fields": {
+        "value": {
+          "type": "array<{label: string, value: string}>",
+          "templateInjection": true,
+          "sources": ["literal", "params", "priorSteps"],
+          "description": "Both label and value fields support template strings."
+        }
+      },
+      "output": "array<{label, value}>",
+      "externalRefs": []
+    },
+    "model-query": {
+      "category": "model",
+      "label": "Model Query",
+      "valueShape": "ModelStepValue",
+      "description": "Execute a CRUD operation against a metamodel",
+      "fields": {
+        "model": {
+          "type": "string",
+          "required": true,
+          "templateInjection": true,
+          "sources": ["literal", "params", "priorSteps"],
+          "description": "Metamodel name to query. Can be dynamic via :param or {{var}}."
+        },
+        "service": {
+          "type": "enum",
+          "required": true,
+          "templateInjection": false,
+          "sources": ["literal"],
+          "options": ["findOne", "find", "create", "update", "delete", "updateMany", "patchMany", "count", "resolve"],
+          "description": "CRUD operation to perform."
+        },
+        "where": {
+          "type": "Record<string, any>",
+          "required": false,
+          "templateInjection": true,
+          "sources": ["literal", "params", "priorSteps", "config", "builtins", "runControllerPayload"],
+          "description": "Filter conditions. All nested string values support {{var}} injection. Supports MongoDB operators ($gt, $lt, $in, $regex, etc.). :model is a special-cased colon replacement."
+        },
+        "select": {
+          "type": "string | string[]",
+          "required": false,
+          "templateInjection": false,
+          "sources": ["literal"],
+          "description": "Fields to return. Supports dot notation (facility.name), exclusion (-password). NOT template-injected."
+        },
+        "populate": {
+          "type": "string | string[] | PopulateObject[]",
+          "required": false,
+          "templateInjection": false,
+          "sources": ["literal"],
+          "populateSource": "Fields with 'ref' property in the target metamodel's schema",
+          "description": "Expand ref fields to full records. Formats: 'field', ['field1','field2'], 'parent>child' (2-level nesting), {path:'field', select:'name'}. NOT template-injected. Only works on fields that have ref defined in metamodel schema. Silent no-op on non-ref fields."
+        },
+        "sort": {
+          "type": "string | Record<string, 1|-1>",
+          "required": false,
+          "templateInjection": false,
+          "sources": ["literal"],
+          "description": "Sort order. String: 'field' (asc), '-field' (desc). Object: {field: 1, field2: -1}."
+        },
+        "limit": {
+          "type": "number",
+          "required": false,
+          "templateInjection": false,
+          "sources": ["literal"],
+          "description": "Max records to return. No default (unlimited)."
+        },
+        "skip": {
+          "type": "number",
+          "required": false,
+          "templateInjection": false,
+          "sources": ["literal"],
+          "description": "Records to skip (pagination). No default."
+        },
+        "distinct": {
+          "type": "string",
+          "required": false,
+          "templateInjection": false,
+          "sources": ["literal"],
+          "description": "Field name to return unique values of."
+        },
+        "id": {
+          "type": "string",
+          "required": false,
+          "templateInjection": true,
+          "sources": ["literal", "params", "priorSteps"],
+          "description": "Primary key lookup. Alternative to where for single-record operations. Supports {{var}} injection."
+        },
+        "data": {
+          "type": "Record<string, any> | string | JSONPatch[]",
+          "required": false,
+          "templateInjection": true,
+          "sources": ["literal", "params", "priorSteps", "config", "builtins", "runControllerPayload"],
+          "description": "Write payload. For create/update: object with field values. For patchMany: array of {op, path, value}. String reference '{{stepName}}' resolves full prior step output. All nested values support template injection."
+        },
+        "vo": {
+          "type": "Record<string, string>",
+          "required": false,
+          "templateInjection": false,
+          "sources": ["literal"],
+          "description": "Value Object mapping. Applied AFTER read. Maps {newFieldName: 'sourceFieldName'} to reshape output. Read-only, no value transformation."
+        }
+      },
+      "output": "Record | Record[] | number (count)",
+      "outputDependsOn": "service: findOne→Record, find→Record[], count→number, create→Record, update→Record, delete→Record",
+      "externalRefs": ["metamodel (via model field)"]
+    },
+    "meta-model": {
+      "category": "model",
+      "label": "Meta Model",
+      "valueShape": "ModelStepValue",
+      "description": "Query a metamodel definition (same fields as model-query)",
+      "fields": "_sameAs:model-query",
+      "output": "MetaModelDefinition",
+      "externalRefs": ["metamodel"]
+    },
+    "meta-model-parameter": {
+      "category": "model",
+      "label": "Meta Model (Parameterized)",
+      "valueShape": "ModelStepValue",
+      "description": "Query metamodel where model name comes from params",
+      "fields": "_sameAs:model-query",
+      "output": "MetaModelDefinition",
+      "externalRefs": ["metamodel (dynamic from params)"]
+    },
+    "model-records": {
+      "category": "model",
+      "label": "Model Records",
+      "valueShape": "ModelStepValue",
+      "description": "Find multiple records (always returns array)",
+      "fields": "_sameAs:model-query",
+      "output": "Record[]",
+      "externalRefs": ["metamodel"]
+    },
+    "model-records-parameter": {
+      "category": "model",
+      "label": "Model Records (Parameterized)",
+      "valueShape": "ModelStepValue",
+      "description": "Find records where model name comes from params",
+      "fields": "_sameAs:model-query",
+      "output": "Record[]",
+      "externalRefs": ["metamodel (dynamic from params)"]
+    },
+    "single-record": {
+      "category": "model",
+      "label": "Single Record",
+      "valueShape": "ModelStepValue",
+      "description": "Find one record (findOne)",
+      "fields": "_sameAs:model-query",
+      "output": "Record | null",
+      "externalRefs": ["metamodel"]
+    },
+    "list-meta-models": {
+      "category": "model",
+      "label": "List Meta Models",
+      "valueShape": "ModelStepValue",
+      "description": "List metamodel definitions",
+      "fields": "_sameAs:model-query",
+      "output": "MetaModelDefinition[]",
+      "externalRefs": ["metamodel"]
+    },
+    "logic": {
+      "category": "transform",
+      "label": "Logic (JsonLogic)",
+      "valueShape": "JsonLogicExpression",
+      "description": "Evaluate a JsonLogic expression against accumulated context",
+      "fields": {
+        "value": {
+          "type": "JsonLogicExpression",
+          "templateInjection": true,
+          "sources": ["literal", "params", "priorSteps"],
+          "description": "JsonLogic expression. Uses {var: 'path'} to reference context. Available operations: if, ==, !=, <, >, <=, >=, +, -, *, /, %, cat, merge, in, spread, join, without, toLowerCase, toUpperCase, trim, replace, substring, notEmpty, Math.*"
+        }
+      },
+      "output": "any (result of logic evaluation)",
+      "externalRefs": []
+    },
+    "json-query": {
+      "category": "transform",
+      "label": "JSON Query",
+      "valueShape": "JsonQueryExpression",
+      "description": "Transform data using JsonQuery DSL (pipe, filter, sort, pick, get)",
+      "fields": {
+        "value": {
+          "type": "JsonQueryExpression",
+          "templateInjection": true,
+          "sources": ["literal", "params", "priorSteps"],
+          "description": "JsonQuery DSL. Pipe-based: ['pipe', ['get','field'], ['filter',...], ['sort',...], ['pick',...]]. Operates on merged pars+ctx."
+        }
+      },
+      "output": "any (transformed data)",
+      "externalRefs": []
+    },
+    "query": {
+      "category": "composition",
+      "label": "Sub-Query",
+      "valueShape": "string",
+      "description": "Execute another sys_query by name and merge its context",
+      "fields": {
+        "value": {
+          "type": "string",
+          "templateInjection": true,
+          "sources": ["literal", "params", "priorSteps"],
+          "description": "sys_query name to resolve. Supports {{var}} for dynamic query selection. The referenced query receives the current pars+ctx as its params."
+        }
+      },
+      "output": "Record<string, any> (full context of the resolved query)",
+      "externalRefs": ["sys_query (by name)"]
+    },
+    "calculation": {
+      "category": "composition",
+      "label": "Calculation",
+      "valueShape": "string",
+      "description": "Execute a sys_calculation by name (which internally resolves its linked sys_query + applies logic rules)",
+      "fields": {
+        "value": {
+          "type": "string",
+          "templateInjection": true,
+          "sources": ["literal", "params", "priorSteps"],
+          "description": "sys_calculation name. The calculation has its own linked query (by ID) that builds context, then applies JsonLogic rules."
+        }
+      },
+      "output": "Record<string, any> (calculation results)",
+      "externalRefs": ["sys_calculation (by name)", "sys_query (via calculation's query field, by ID)"]
+    },
+    "hashmatch": {
+      "category": "composition",
+      "label": "Hash Match",
+      "valueShape": "string",
+      "description": "Resolve a sys_hash_template for multi-dimensional lookup matching",
+      "fields": {
+        "value": {
+          "type": "string",
+          "templateInjection": true,
+          "sources": ["literal", "params", "priorSteps"],
+          "description": "sys_hash_template name. Hash dimensions come from current context params."
+        }
+      },
+      "output": "{ matched: boolean, record: Record|null, _hash: string, totalMatches: number }",
+      "externalRefs": ["sys_hash_template (by name)", "sys_hash_dimension"]
+    },
+    "rest-service": {
+      "category": "external",
+      "label": "REST Service",
+      "valueShape": "RestServiceStepValue",
+      "description": "Make an HTTP request to an external service",
+      "fields": {
+        "service": {
+          "type": "string",
+          "required": false,
+          "templateInjection": true,
+          "sources": ["literal", "params", "priorSteps"],
+          "description": "sys_rest_service name. Looks up base_url and headers. Can be overridden by env var {SERVICENAME}_BASE_URL."
+        },
+        "endpoint": {
+          "type": "string",
+          "required": false,
+          "templateInjection": true,
+          "sources": ["literal", "params", "priorSteps"],
+          "description": "Direct URL. Used instead of service+path."
+        },
+        "path": {
+          "type": "string",
+          "required": false,
+          "templateInjection": true,
+          "sources": ["literal", "params", "priorSteps"],
+          "description": "Path appended to service base_url."
+        },
+        "method": {
+          "type": "string",
+          "required": false,
+          "templateInjection": false,
+          "sources": ["literal"],
+          "options": ["GET", "POST", "PUT", "DELETE", "PATCH"],
+          "description": "HTTP method. Default: GET."
+        },
+        "body": {
+          "type": "object | string",
+          "required": false,
+          "templateInjection": true,
+          "sources": ["literal", "params", "priorSteps", "config"],
+          "description": "Request body. Template strings recursively applied if object."
+        },
+        "headers": {
+          "type": "Record<string, string>",
+          "required": false,
+          "templateInjection": true,
+          "sources": ["literal", "params", "priorSteps"],
+          "description": "Additional HTTP headers. Merged with service headers. Values support template strings."
+        },
+        "timeout": {
+          "type": "number",
+          "required": false,
+          "templateInjection": false,
+          "sources": ["literal"],
+          "description": "Request timeout in ms. Default: 30000."
+        }
+      },
+      "output": "{ status: number, data: any, error?: boolean, message?: string }",
+      "externalRefs": ["sys_rest_service (optional, by name)", "external HTTP endpoint"]
+    },
+    "generate-token": {
+      "category": "external",
+      "label": "Generate Token",
+      "valueShape": "string",
+      "description": "Generate a JWT token for a user by ID",
+      "fields": {
+        "value": {
+          "type": "string",
+          "templateInjection": true,
+          "sources": ["literal", "params", "priorSteps"],
+          "description": "User ID to generate token for."
+        }
+      },
+      "output": "string (JWT token)",
+      "externalRefs": ["user model"]
+    },
+    "break": {
+      "category": "control",
+      "label": "Break",
+      "valueShape": "string | boolean",
+      "description": "Conditionally exit the query step loop early",
+      "fields": {
+        "value": {
+          "type": "string | boolean",
+          "templateInjection": true,
+          "sources": ["literal", "params", "priorSteps"],
+          "description": "If resolves to true or 'break', exits the step loop. Typically used with logic to conditionally skip remaining steps."
+        }
+      },
+      "output": "boolean | string (also sets ctx.break)",
+      "externalRefs": []
+    }
+  },
+  "valueSources": {
+    "literal": {
+      "label": "Literal Value",
+      "description": "Hardcoded value in the step definition",
+      "color": "#6b7280"
+    },
+    "params": {
+      "label": "Input Parameters",
+      "description": "Values passed to resolve() — from HTTP query/body params, or from input_schema contract. Accessed via :paramName or {{paramName}}",
+      "color": "#3b82f6"
+    },
+    "priorSteps": {
+      "label": "Prior Step Output",
+      "description": "Output from a previously executed step, stored in ctx[stepName]. Accessed via {{stepName}} or {{stepName.field.nested}}",
+      "color": "#10b981"
+    },
+    "config": {
+      "label": "Server Config",
+      "description": "App configuration (name, version, env, host, port, baseUrl, etc.). Sensitive keys excluded. Accessed via {{config.key}}",
+      "color": "#f59e0b"
+    },
+    "builtins": {
+      "label": "Built-in Utilities",
+      "description": "Math (floor, ceil, etc.), Date (now, etc.), string utils (toSlugCase, toCamelCase, toSpaceCase, capitalize, initialize, toUnderscoreCase). Accessed via {{Math.floor(x)}}, {{string.toSpaceCase(x)}}",
+      "color": "#8b5cf6"
+    },
+    "runControllerPayload": {
+      "label": "Run Controller Payload",
+      "description": "When query is triggered by metamodel action (run_controller), receives: resource (model name), action (create/update/remove), record (the full record), before (pre-update state), atts (changed attrs), changes (diff). Accessed via {{record.fieldName}}, {{action}}, etc.",
+      "color": "#ef4444"
+    }
+  },
+  "inputSchema": {
+    "description": "JSON Schema contract defining what parameters a query accepts. Documentation/UI layer — NOT validated server-side (code is commented out). Feeds into OpenAPI spec generation.",
+    "standardProperties": ["type", "description", "enum", "default", "required", "pattern", "minimum", "maximum", "minLength", "maxLength"],
+    "evoExtensions": {
+      "x-meta-model": "Metamodel name for autocomplete dropdown in UI. When set, the input field renders as a searchable select of records from that model.",
+      "x-option-value": "Which field from x-meta-model records to use as the parameter value (not the display label). E.g., 'name' or 'id'."
+    },
+    "relationToParams": "params is a legacy string array listing parameter names. input_schema supersedes it with typed definitions. Both are used for OpenAPI generation. If both exist, input_schema takes precedence and params fills in any missing entries as type:string."
+  },
+  "contextFlow": {
+    "initialization": "pars = { ...inputParams, config: appConfig (sans secrets), string: stringUtils, Math }",
+    "stepExecution": "For each step: execute template, store result in ctx[step.name]",
+    "templateResolution": {
+      ":paramName": "Resolves from pars ONLY. :model is special-cased in where clauses.",
+      "{{variable.path}}": "Nunjucks render against { ...pars, config, utils, Math, Date }. Supports dot notation, filters, functions."
+    },
+    "finalAssembly": "After all steps: merge remaining pars into ctx (step outputs take precedence). Return ctx.",
+    "breakBehavior": "If ctx.break === true or ctx.break === 'break' or ctx.value === 'break', loop exits early."
+  }
+}

@@ -1,0 +1,408 @@
+{
+  "queries": [
+    {
+      "id": "canonical-ai-job-controller",
+      "name": "canonical AI job controller",
+      "description": "Sends a job request to the Cloud AI service, updates ai job record with details",
+      "tags": ["ai", "jobs", "rest"],
+      "input_schema": {},
+      "q": [
+        {
+          "name": "token",
+          "template": "generate-token",
+          "value": "{{record._created_by}}"
+        },
+        {
+          "name": "ai_job",
+          "template": "model-query",
+          "value": {
+            "model": "sys_ai_job",
+            "service": "findOne",
+            "where": { "id": "{{record.id}}" }
+          }
+        },
+        {
+          "name": "request_body_base",
+          "template": "object",
+          "value": {
+            "name": "{{ai_job.name}}",
+            "job_order": "{{record.id}}"
+          }
+        },
+        {
+          "name": "headers",
+          "template": "object",
+          "value": {
+            "Authorization": "Bearer {{token}}",
+            "Content-Type": "application/json"
+          }
+        },
+        {
+          "name": "should_send",
+          "template": "logic",
+          "value": {
+            "!!": [{ "var": "ai_job.agent" }]
+          }
+        },
+        {
+          "name": "break",
+          "template": "logic",
+          "value": {
+            "if": [{ "var": "should_send" }, false, true]
+          }
+        },
+        {
+          "name": "agent_config",
+          "template": "object",
+          "value": {
+            "agent_id": "{{ai_job.agent}}",
+            "model": "{{ai_job.model}}"
+          }
+        },
+        {
+          "name": "full_request",
+          "template": "logic",
+          "value": {
+            "spread": [
+              { "var": "request_body_base" },
+              { "var": "agent_config" }
+            ]
+          }
+        },
+        {
+          "name": "api_request",
+          "template": "object",
+          "value": {
+            "prompt": "{{ai_job.prompt}}",
+            "output_schema": "{{ai_job.output_schema}}"
+          }
+        },
+        {
+          "name": "cloud_response",
+          "template": "rest-service",
+          "value": {
+            "service": "cloud-ai-service",
+            "path": "/api/agent/execute",
+            "method": "POST",
+            "body": "{{full_request}}",
+            "headers": "{{headers}}"
+          }
+        },
+        {
+          "name": "update_job",
+          "template": "model-query",
+          "value": {
+            "model": "sys_ai_job",
+            "service": "update",
+            "where": { "id": "{{record.id}}" },
+            "data": {
+              "status": "submitted",
+              "cloud_response_id": "{{cloud_response.data.id}}"
+            }
+          }
+        }
+      ],
+      "_triggeredBy": "run_controller on sys_ai_job.actions.create.notify"
+    },
+    {
+      "id": "job-order-payment-package-adapter",
+      "name": "job-order-payment-package-adapter",
+      "description": "Adapts the orc-job-order-record to the pay package calc and writes the results to the job order",
+      "tags": ["pay package", "adapter"],
+      "input_schema": {},
+      "q": [
+        {
+          "name": "break",
+          "template": "logic",
+          "value": {
+            "==": [
+              { "var": "before.description" },
+              { "var": "record.description" }
+            ]
+          }
+        },
+        {
+          "name": "job_name",
+          "template": "string",
+          "value": "{{record.name}}"
+        },
+        {
+          "name": "pay",
+          "template": "calculation",
+          "value": "test-pay-calculation"
+        },
+        {
+          "name": "pay_name",
+          "template": "object",
+          "value": {
+            "name": "{{job_name}}",
+            "job_order": "{{record.id}}"
+          }
+        },
+        {
+          "name": "data",
+          "template": "logic",
+          "value": {
+            "spread": [
+              { "var": "pay.results" },
+              { "var": "pay_name" }
+            ]
+          }
+        },
+        {
+          "name": "pay_package_rec",
+          "template": "model-query",
+          "value": {
+            "model": "orc_pay_package",
+            "service": "create"
+          }
+        }
+      ],
+      "_triggeredBy": "run_controller on orc_job_order.actions.update.notify"
+    },
+    {
+      "id": "test-pay-calculation-query",
+      "name": "test-pay-calculation-query",
+      "description": "Fetches job order with populated facility data and related metadata for pay calculation",
+      "tags": ["sample", "pay", "contact"],
+      "input_schema": {
+        "job_name": {
+          "type": "string",
+          "x-meta-model": "orc_job_order",
+          "x-option-value": "name"
+        }
+      },
+      "q": [
+        {
+          "name": "job",
+          "template": "single-record",
+          "value": {
+            "model": "orc_job_order",
+            "service": "findOne",
+            "where": { "name": "{{job_name}}" },
+            "populate": ["facility", "primary_specialty"],
+            "select": ["facility", "hours_per_week", "assignment_length", "bill_rate", "msp_affiliation_adjustment", "overtime_rate", "regular_hours_billed_per_week", "overtime_hours_billed_per_week", "hypothetical_tax_rate", "primary_specialty"]
+          }
+        },
+        {
+          "name": "sick_leave_metadata",
+          "template": "single-record",
+          "value": {
+            "model": "orc_sick_leave_metadata",
+            "service": "findOne",
+            "where": {
+              "city": "{{job.facility.city}}",
+              "state": "{{job.facility.state}}"
+            },
+            "select": ["weekly_sick_leave_rate"]
+          }
+        },
+        {
+          "name": "gsa_per_diem_metadata",
+          "template": "single-record",
+          "value": {
+            "model": "orc_gsa_per_diem_metadata",
+            "service": "findOne",
+            "where": {
+              "city": "{{job.facility.city}}",
+              "state": "{{job.facility.state}}"
+            },
+            "select": ["daily_lodging_and_housing_perdiem", "daily_meal_perdiem"]
+          }
+        },
+        {
+          "name": "wage_floor_rate_metadata",
+          "template": "single-record",
+          "value": {
+            "model": "orc_floor_rate_metadata",
+            "service": "findOne",
+            "where": {
+              "state": "{{job.facility.state}}",
+              "city": "{{job.facility.city}}",
+              "tier": "{{job.facility.tier}}"
+            },
+            "select": ["hourly_wage_floor"]
+          }
+        },
+        {
+          "name": "expenditure_and_deduction",
+          "template": "single-record",
+          "value": {
+            "model": "orc_expenditure_and_deducation",
+            "service": "findOne",
+            "where": { "name": "test-expenditure_and_deducation" },
+            "select": ["recruiter_commission_rate", "account_manager_commission_rate", "upfront_assignment_costs", "h_r_outsource_burden_rate", "finance_burden_rate", "finance_leverage_rate", "weekly_medical_allowance"]
+          }
+        }
+      ]
+    },
+    {
+      "id": "sys-history-model-mutation-logger",
+      "name": "sys-history-model-mutation-logger",
+      "description": "Logs Mutations to Meta Model Records",
+      "tags": ["backup", "versions", "logger", "models", "history"],
+      "input_schema": {},
+      "q": [
+        {
+          "name": "data",
+          "template": "object",
+          "value": {
+            "meta_model": "{{resource}}",
+            "action": "{{action}}",
+            "before": "{{before}}",
+            "record": "{{record}}",
+            "changes": "{{changes}}",
+            "_created_at": "{{Date()}}",
+            "record_id": "{{record.id}}"
+          }
+        },
+        {
+          "name": "result",
+          "template": "model-query",
+          "value": {
+            "model": "sys_history",
+            "service": "create"
+          }
+        }
+      ],
+      "_triggeredBy": "run_controller on meta.actions.create/update.notify"
+    },
+    {
+      "id": "hash-demo-lookup",
+      "name": "hash_demo_lookup_query",
+      "description": "Resolves a contract line item rate using hash-based matching on contract + facility + modality dimensions",
+      "tags": ["hash_demo", "hash-matching", "demo"],
+      "input_schema": {
+        "collection": { "type": "string" },
+        "contract_id": { "type": "string", "x-meta-model": "hash_demo_contract", "x-option-value": "id" },
+        "facility_id": { "type": "string", "x-meta-model": "hash_demo_facility", "x-option-value": "id" },
+        "modality_id": { "type": "string", "x-meta-model": "hash_demo_modality", "x-option-value": "id" }
+      },
+      "q": [
+        {
+          "name": "rate",
+          "template": "hashmatch",
+          "value": "hash_demo_contract_line_item Hash Template"
+        }
+      ]
+    },
+    {
+      "id": "ai-job-result-dispatcher",
+      "name": "ai-job-result-dispatcher",
+      "description": "When an AI job completes, dispatch result to target query",
+      "tags": [],
+      "input_schema": {},
+      "q": [
+        {
+          "name": "has_target",
+          "template": "logic",
+          "value": {
+            "!!": [{ "var": "record.target_query" }]
+          }
+        },
+        {
+          "name": "break_if_no_target",
+          "template": "string",
+          "value": "{{has_target}}"
+        },
+        {
+          "name": "target",
+          "template": "string",
+          "value": "{{record.target_query}}"
+        },
+        {
+          "name": "dispatch",
+          "template": "query",
+          "value": "{{record.target_query}}"
+        }
+      ],
+      "_triggeredBy": "run_controller on sys_ai_job.actions.update.notify"
+    },
+    {
+      "id": "generic-model",
+      "name": "generic-model",
+      "description": "Get a Meta Model and a Complete Recordset",
+      "tags": [],
+      "input_schema": {
+        "model": { "type": "string" }
+      },
+      "q": [
+        {
+          "name": "meta",
+          "template": "meta-model-parameter",
+          "value": {
+            "model": "meta",
+            "service": "findOne",
+            "where": { "name": ":model" }
+          }
+        },
+        {
+          "name": "records",
+          "template": "model-records-parameter",
+          "value": {
+            "model": ":model",
+            "service": "find"
+          }
+        },
+        {
+          "name": "title",
+          "template": "string",
+          "value": "{{string.toSpaceCase(model)}}"
+        }
+      ]
+    },
+    {
+      "id": "static-example",
+      "name": "static-example",
+      "description": "A simple starting point demonstrating multiple template types",
+      "tags": [],
+      "input_schema": {
+        "me": { "type": "string" },
+        "age": { "type": "number" }
+      },
+      "q": [
+        {
+          "name": "greeting",
+          "template": "string",
+          "value": "Hello {{me}}"
+        },
+        {
+          "name": "name",
+          "template": "string",
+          "value": ":me"
+        },
+        {
+          "name": "dog_age",
+          "template": "string",
+          "value": "{{Math.floor(age/7)}} if a dog"
+        },
+        {
+          "name": "status",
+          "template": "string",
+          "value": "working"
+        },
+        {
+          "name": "role",
+          "template": "model-query",
+          "value": {
+            "model": "role",
+            "service": "findOne",
+            "select": ["name", "perms"],
+            "where": { "name": "SuperAdmin" },
+            "populate": [{ "path": "perms", "select": ["key"] }]
+          }
+        },
+        {
+          "name": "user",
+          "template": "model-query",
+          "value": {
+            "model": "user",
+            "service": "findOne",
+            "where": { "username": "admin" },
+            "select": ["id", "email"]
+          }
+        }
+      ]
+    }
+  ]
+}

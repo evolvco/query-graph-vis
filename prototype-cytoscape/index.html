@@ -1,0 +1,967 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>sys_query Type System</title>
+
+  <!-- Cytoscape core -->
+  <script src="https://unpkg.com/cytoscape@3.28.1/dist/cytoscape.min.js"></script>
+  <!-- Layout: dagre -->
+  <script src="https://unpkg.com/dagre@0.8.5/dist/dagre.min.js"></script>
+  <script src="https://unpkg.com/cytoscape-dagre@2.5.0/cytoscape-dagre.js"></script>
+  <!-- Popper + Tippy for tooltips -->
+  <script src="https://unpkg.com/@popperjs/core@2.11.8/dist/umd/popper.min.js"></script>
+  <script src="https://unpkg.com/tippy.js@6.3.7/dist/tippy-bundle.umd.min.js"></script>
+  <link rel="stylesheet" href="https://unpkg.com/tippy.js@6.3.7/dist/tippy.css"/>
+  <link rel="stylesheet" href="https://unpkg.com/tippy.js@6.3.7/themes/light-border.css"/>
+
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: #111827;
+      color: #e5e7eb;
+      font-family: system-ui, -apple-system, sans-serif;
+      overflow: hidden;
+      height: 100vh;
+      width: 100vw;
+    }
+
+    #cy {
+      width: 100%;
+      height: 100%;
+      position: absolute;
+      top: 0; left: 0;
+    }
+
+    /* Top-left title overlay */
+    #title-overlay {
+      position: fixed;
+      top: 16px; left: 16px;
+      z-index: 10;
+      pointer-events: none;
+    }
+    #title-overlay h1 {
+      font-size: 18px;
+      font-weight: 700;
+      color: #f9fafb;
+      margin-bottom: 4px;
+    }
+    #title-overlay p {
+      font-size: 12px;
+      color: #9ca3af;
+    }
+
+    /* Legend panel */
+    #legend {
+      position: fixed;
+      bottom: 16px; left: 16px;
+      z-index: 10;
+      background: rgba(17, 24, 39, 0.92);
+      border: 1px solid #374151;
+      border-radius: 8px;
+      padding: 12px 16px;
+      max-width: 380px;
+    }
+    #legend h3 {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #9ca3af;
+      margin-bottom: 8px;
+    }
+    .legend-section { margin-bottom: 10px; }
+    .legend-section:last-child { margin-bottom: 0; }
+    .legend-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+      font-size: 12px;
+    }
+    .legend-dot {
+      width: 10px; height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .legend-label { color: #d1d5db; }
+    .legend-syntax {
+      font-family: 'SF Mono', 'Fira Code', monospace;
+      font-size: 10px;
+      color: #9ca3af;
+      background: #1f2937;
+      padding: 1px 5px;
+      border-radius: 3px;
+    }
+
+    /* Controls */
+    #controls {
+      position: fixed;
+      top: 16px; right: 16px;
+      z-index: 10;
+      display: flex;
+      gap: 8px;
+    }
+    #controls button {
+      background: #1f2937;
+      border: 1px solid #374151;
+      color: #d1d5db;
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 12px;
+      cursor: pointer;
+      font-family: system-ui, sans-serif;
+    }
+    #controls button:hover { background: #374151; color: #f9fafb; }
+
+    /* Instructions overlay */
+    #instructions {
+      position: fixed;
+      bottom: 16px; right: 16px;
+      z-index: 10;
+      background: rgba(17, 24, 39, 0.92);
+      border: 1px solid #374151;
+      border-radius: 8px;
+      padding: 10px 14px;
+      font-size: 11px;
+      color: #9ca3af;
+      line-height: 1.6;
+    }
+
+    /* Custom tippy styling */
+    .tippy-box[data-theme~='query'] {
+      background: #1f2937;
+      border: 1px solid #374151;
+      color: #e5e7eb;
+      font-family: system-ui, sans-serif;
+      font-size: 12px;
+      border-radius: 8px;
+      max-width: 360px;
+    }
+    .tippy-box[data-theme~='query'] .tippy-arrow { color: #1f2937; }
+    .tippy-box[data-theme~='query'] .tippy-content { padding: 10px 14px; }
+    .tippy-box[data-theme~='query'] h4 {
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 6px;
+      color: #f9fafb;
+    }
+    .tippy-box[data-theme~='query'] .field-row {
+      display: flex;
+      align-items: flex-start;
+      gap: 6px;
+      margin-bottom: 4px;
+      font-size: 11px;
+      line-height: 1.4;
+    }
+    .tippy-box[data-theme~='query'] .field-icon { flex-shrink: 0; }
+    .tippy-box[data-theme~='query'] .field-name {
+      font-weight: 600;
+      color: #d1d5db;
+      min-width: 60px;
+    }
+    .tippy-box[data-theme~='query'] .field-desc { color: #9ca3af; }
+    .tippy-box[data-theme~='query'] .source-dots {
+      display: flex; gap: 3px; margin-top: 2px;
+    }
+    .tippy-box[data-theme~='query'] .source-dot {
+      width: 6px; height: 6px; border-radius: 50%;
+    }
+  </style>
+</head>
+<body>
+
+<div id="title-overlay">
+  <h1>sys_query Type System</h1>
+  <p>Interactive anatomy of the Evolv query engine</p>
+</div>
+
+<div id="controls">
+  <button onclick="resetView()">Reset View</button>
+  <button onclick="expandAll()">Expand All</button>
+  <button onclick="collapseAll()">Collapse All</button>
+</div>
+
+<div id="legend">
+  <div class="legend-section">
+    <h3>Value Sources</h3>
+    <div class="legend-row"><span class="legend-dot" style="background:#6b7280"></span><span class="legend-label">Literal (hardcoded)</span></div>
+    <div class="legend-row"><span class="legend-dot" style="background:#3b82f6"></span><span class="legend-label">Input Params</span><span class="legend-syntax">:param  {{param}}</span></div>
+    <div class="legend-row"><span class="legend-dot" style="background:#10b981"></span><span class="legend-label">Prior Steps</span><span class="legend-syntax">{{step.field}}</span></div>
+    <div class="legend-row"><span class="legend-dot" style="background:#f59e0b"></span><span class="legend-label">Config</span><span class="legend-syntax">{{config.key}}</span></div>
+    <div class="legend-row"><span class="legend-dot" style="background:#8b5cf6"></span><span class="legend-label">Builtins</span><span class="legend-syntax">Math, Date, string</span></div>
+    <div class="legend-row"><span class="legend-dot" style="background:#ef4444"></span><span class="legend-label">Run Controller</span><span class="legend-syntax">{{record}}, {{action}}</span></div>
+  </div>
+  <div class="legend-section">
+    <h3>Template Categories</h3>
+    <div class="legend-row"><span class="legend-dot" style="background:#6b7280"></span><span class="legend-label">Primitive</span></div>
+    <div class="legend-row"><span class="legend-dot" style="background:#3b82f6"></span><span class="legend-label">Model</span></div>
+    <div class="legend-row"><span class="legend-dot" style="background:#8b5cf6"></span><span class="legend-label">Transform</span></div>
+    <div class="legend-row"><span class="legend-dot" style="background:#10b981"></span><span class="legend-label">Composition</span></div>
+    <div class="legend-row"><span class="legend-dot" style="background:#f97316"></span><span class="legend-label">External</span></div>
+    <div class="legend-row"><span class="legend-dot" style="background:#ef4444"></span><span class="legend-label">Control</span></div>
+  </div>
+</div>
+
+<div id="instructions">
+  Click compound nodes to expand/collapse.<br>
+  Click template type nodes for field details.<br>
+  Scroll to zoom. Drag to pan.
+</div>
+
+<div id="cy"></div>
+
+<script>
+// ============================================================
+// DATA: Template type definitions from query-schema.json
+// ============================================================
+
+const CATEGORY_COLORS = {
+  primitive:   { bg: '#374151', border: '#6b7280', text: '#d1d5db', tint: 'rgba(107,114,128,0.10)' },
+  model:       { bg: '#1e3a5f', border: '#3b82f6', text: '#93c5fd', tint: 'rgba(59,130,246,0.10)' },
+  transform:   { bg: '#2e1065', border: '#8b5cf6', text: '#c4b5fd', tint: 'rgba(139,92,246,0.10)' },
+  composition: { bg: '#064e3b', border: '#10b981', text: '#6ee7b7', tint: 'rgba(16,185,129,0.10)' },
+  external:    { bg: '#431407', border: '#f97316', text: '#fdba74', tint: 'rgba(249,115,22,0.10)' },
+  control:     { bg: '#450a0a', border: '#ef4444', text: '#fca5a5', tint: 'rgba(239,68,68,0.10)' },
+};
+
+const SOURCE_COLORS = {
+  literal: '#6b7280',
+  params: '#3b82f6',
+  priorSteps: '#10b981',
+  config: '#f59e0b',
+  builtins: '#8b5cf6',
+  runControllerPayload: '#ef4444',
+};
+
+// Template type definitions
+const TEMPLATE_TYPES = {
+  // Primitive
+  'string':               { category: 'primitive', label: 'string', desc: 'Static or interpolated string value' },
+  'number':               { category: 'primitive', label: 'number', desc: 'Static numeric value' },
+  'simple-list':          { category: 'primitive', label: 'simple-list', desc: 'Array of strings or numbers' },
+  'object':               { category: 'primitive', label: 'object', desc: 'Static or interpolated JSON object' },
+  'name-value-pair-list': { category: 'primitive', label: 'name-value-pair-list', desc: 'Array of {label, value} pairs' },
+  // Model
+  'model-query':              { category: 'model', label: 'model-query', desc: 'Execute CRUD against a metamodel' },
+  'meta-model':               { category: 'model', label: 'meta-model', desc: 'Query a metamodel definition' },
+  'meta-model-parameter':     { category: 'model', label: 'meta-model-parameter', desc: 'Metamodel from params' },
+  'model-records':            { category: 'model', label: 'model-records', desc: 'Find multiple records (array)' },
+  'model-records-parameter':  { category: 'model', label: 'model-records-parameter', desc: 'Records from param model' },
+  'single-record':            { category: 'model', label: 'single-record', desc: 'Find one record (findOne)' },
+  'list-meta-models':         { category: 'model', label: 'list-meta-models', desc: 'List metamodel definitions' },
+  // Transform
+  'logic':      { category: 'transform', label: 'logic', desc: 'Evaluate JsonLogic expression against ctx' },
+  'json-query': { category: 'transform', label: 'json-query', desc: 'Transform data with JsonQuery DSL' },
+  // Composition
+  'query':       { category: 'composition', label: 'query', desc: 'Execute another sys_query by name' },
+  'calculation': { category: 'composition', label: 'calculation', desc: 'Execute a sys_calculation by name' },
+  'hashmatch':   { category: 'composition', label: 'hashmatch', desc: 'Multi-dimensional hash lookup' },
+  // External
+  'rest-service':    { category: 'external', label: 'rest-service', desc: 'HTTP request to external service' },
+  'generate-token':  { category: 'external', label: 'generate-token', desc: 'Generate JWT for a user' },
+  // Control
+  'break': { category: 'control', label: 'break', desc: 'Exit step loop early' },
+};
+
+// Model-query fields for the detail popover
+const MODEL_QUERY_FIELDS = [
+  { name: 'model',    injectable: true,  desc: 'Metamodel name', sources: ['literal','params','priorSteps'] },
+  { name: 'service',  injectable: false, desc: 'findOne|find|create|update|delete|updateMany|patchMany|count|resolve', sources: ['literal'] },
+  { name: 'where',    injectable: true,  desc: 'Filter. MongoDB operators. Template strings from params+ctx', sources: ['literal','params','priorSteps','config','builtins','runControllerPayload'] },
+  { name: 'select',   injectable: false, desc: 'Fields to return. Dot notation, exclusion', sources: ['literal'] },
+  { name: 'populate', injectable: false, desc: "Expand ref fields. 'field', ['f1','f2'], 'parent>child', {path,select}", sources: ['literal'] },
+  { name: 'sort',     injectable: false, desc: "'field' (asc), '-field' (desc)", sources: ['literal'] },
+  { name: 'limit',    injectable: false, desc: 'Max records', sources: ['literal'] },
+  { name: 'skip',     injectable: false, desc: 'Pagination offset', sources: ['literal'] },
+  { name: 'distinct', injectable: false, desc: 'Unique field values', sources: ['literal'] },
+  { name: 'id',       injectable: true,  desc: 'PK lookup', sources: ['literal','params','priorSteps'] },
+  { name: 'data',     injectable: true,  desc: 'Write payload. String ref or object. JSONPatch for patchMany', sources: ['literal','params','priorSteps','config','builtins','runControllerPayload'] },
+  { name: 'vo',       injectable: false, desc: 'Value Object mapping {newKey: "sourceKey"}', sources: ['literal'] },
+];
+
+// REST service fields
+const REST_SERVICE_FIELDS = [
+  { name: 'service',  injectable: true,  desc: 'sys_rest_service name (base_url + headers)', sources: ['literal','params','priorSteps'] },
+  { name: 'endpoint', injectable: true,  desc: 'Direct URL (instead of service+path)', sources: ['literal','params','priorSteps'] },
+  { name: 'path',     injectable: true,  desc: 'Appended to service base_url', sources: ['literal','params','priorSteps'] },
+  { name: 'method',   injectable: false, desc: 'GET|POST|PUT|DELETE|PATCH', sources: ['literal'] },
+  { name: 'body',     injectable: true,  desc: 'Request body with template injection', sources: ['literal','params','priorSteps','config'] },
+  { name: 'headers',  injectable: true,  desc: 'Additional HTTP headers', sources: ['literal','params','priorSteps'] },
+  { name: 'timeout',  injectable: false, desc: 'Request timeout in ms (default 30000)', sources: ['literal'] },
+];
+
+// Logic fields
+const LOGIC_FIELDS = [
+  { name: 'value', injectable: true, desc: 'JsonLogic expression. {var:"path"} refs ctx. Ops: if, ==, !=, <, >, cat, merge, in, Math.*', sources: ['literal','params','priorSteps'] },
+];
+
+// Map template types to their field definitions for popovers
+const TEMPLATE_FIELD_MAP = {
+  'model-query': MODEL_QUERY_FIELDS,
+  'meta-model': MODEL_QUERY_FIELDS,
+  'meta-model-parameter': MODEL_QUERY_FIELDS,
+  'model-records': MODEL_QUERY_FIELDS,
+  'model-records-parameter': MODEL_QUERY_FIELDS,
+  'single-record': MODEL_QUERY_FIELDS,
+  'list-meta-models': MODEL_QUERY_FIELDS,
+  'rest-service': REST_SERVICE_FIELDS,
+  'logic': LOGIC_FIELDS,
+  'json-query': [{ name: 'value', injectable: true, desc: "JsonQuery DSL. Pipe-based: ['pipe', ['get','field'], ['filter',...]]", sources: ['literal','params','priorSteps'] }],
+  'query': [{ name: 'value', injectable: true, desc: 'sys_query name to resolve. Receives current pars+ctx as params', sources: ['literal','params','priorSteps'] }],
+  'calculation': [{ name: 'value', injectable: true, desc: 'sys_calculation name. Has linked query + JsonLogic rules', sources: ['literal','params','priorSteps'] }],
+  'hashmatch': [{ name: 'value', injectable: true, desc: 'sys_hash_template name. Dimensions from ctx params', sources: ['literal','params','priorSteps'] }],
+  'string': [{ name: 'value', injectable: true, desc: 'String. Supports :param and {{variable}}', sources: ['literal','params','priorSteps','config','builtins'] }],
+  'number': [{ name: 'value', injectable: false, desc: 'Numeric literal', sources: ['literal'] }],
+  'simple-list': [{ name: 'value', injectable: true, desc: 'Array items can contain template strings', sources: ['literal','params','priorSteps'] }],
+  'object': [{ name: 'value', injectable: true, desc: 'All nested string values support template injection', sources: ['literal','params','priorSteps','config','builtins'] }],
+  'name-value-pair-list': [{ name: 'value', injectable: true, desc: 'Both label and value support templates', sources: ['literal','params','priorSteps'] }],
+  'generate-token': [{ name: 'value', injectable: true, desc: 'User ID to generate token for', sources: ['literal','params','priorSteps'] }],
+  'break': [{ name: 'value', injectable: true, desc: 'If truthy, exits step loop. Sets ctx.break', sources: ['literal','params','priorSteps'] }],
+};
+
+
+// ============================================================
+// BUILD CYTOSCAPE ELEMENTS
+// ============================================================
+
+function buildElements() {
+  const elements = [];
+  const n = (id, data) => elements.push({ group: 'nodes', data: { id, ...data } });
+  const e = (src, tgt, data) => elements.push({ group: 'edges', data: { source: src, target: tgt, ...data } });
+
+  // ---- LAYER 1: External triggers ----
+  n('trigger_run_controller', { label: 'run_controller', type: 'trigger', desc: 'From metamodel actions.\nPayload: resource, action, record,\nbefore, atts, changes' });
+  n('trigger_schedule',       { label: 'sys_schedule', type: 'trigger', desc: 'Cron trigger.\nReferences query by ID.' });
+  n('trigger_view',           { label: 'sys_view', type: 'trigger', desc: 'Template rendering.\nReferences query by ID.' });
+  n('trigger_calculation',    { label: 'sys_calculation', type: 'trigger', desc: 'Builds calc context.\nReferences query by ID.' });
+  n('trigger_http',           { label: 'HTTP resolve', type: 'trigger', desc: 'POST/GET\n/api/sys_query/resolve/:name' });
+
+  // ---- LAYER 1: sys_query compound ----
+  n('sys_query', { label: 'sys_query', type: 'compound_root' });
+
+  // Children of sys_query
+  n('input_schema',  { label: 'input_schema', parent: 'sys_query', type: 'schema_block', desc: 'JSON Schema contract for accepted params.\ntype, description, enum,\nx-meta-model, x-option-value' });
+  n('output_schema', { label: 'output_schema', parent: 'sys_query', type: 'schema_block', desc: 'Validates final output.\nadditionalProperties:false strips extras.\nServer-side validation (400 on fail).' });
+  n('params_legacy', { label: 'params[]', parent: 'sys_query', type: 'schema_block', desc: 'Legacy string array.\nSuperseded by input_schema.' });
+  n('steps_compound', { label: 'steps[] (q)', parent: 'sys_query', type: 'compound_expandable', desc: 'Ordered array of step objects.\nClick to expand step anatomy.' });
+
+  // ---- Trigger edges into sys_query ----
+  e('trigger_run_controller', 'sys_query', { type: 'trigger_edge' });
+  e('trigger_schedule',       'sys_query', { type: 'trigger_edge' });
+  e('trigger_view',           'sys_query', { type: 'trigger_edge' });
+  e('trigger_calculation',    'sys_query', { type: 'trigger_edge' });
+  e('trigger_http',           'sys_query', { type: 'trigger_edge' });
+
+  // ---- Internal flow edges ----
+  e('input_schema', 'steps_compound', { type: 'flow_edge', label: 'pars' });
+  e('steps_compound', 'output_schema', { type: 'flow_edge', label: 'ctx' });
+
+  // ---- LAYER 2: Step anatomy (inside steps_compound) ----
+  n('step_name',     { label: 'name', parent: 'steps_compound', type: 'step_field', desc: 'Output key. Result stored\nas ctx[name].', layer: 2 });
+  n('step_template', { label: 'template', parent: 'steps_compound', type: 'compound_expandable', desc: 'Determines behavior + value shape.\nClick to expand template types.', layer: 2 });
+  n('step_value',    { label: 'value', parent: 'steps_compound', type: 'step_field', desc: 'Shape depends on template.\nSee template type for fields.', layer: 2 });
+
+  // Step flow
+  e('step_name', 'step_template', { type: 'step_flow' });
+  e('step_template', 'step_value', { type: 'step_flow' });
+
+  // Step chain annotation nodes
+  n('step_chain_1', { label: 'step\u2081', parent: 'steps_compound', type: 'step_chain', layer: 2 });
+  n('step_chain_2', { label: 'step\u2082', parent: 'steps_compound', type: 'step_chain', layer: 2 });
+  n('step_chain_n', { label: 'step\u2099', parent: 'steps_compound', type: 'step_chain', layer: 2 });
+  n('ctx_acc',      { label: 'ctx', parent: 'steps_compound', type: 'ctx_node', desc: 'Accumulator object.\nctx.break === true exits early.\nMerge params, validate output_schema, return.', layer: 2 });
+
+  e('step_chain_1', 'step_chain_2', { type: 'chain_edge' });
+  e('step_chain_2', 'step_chain_n', { type: 'chain_edge', label: '...' });
+  e('step_chain_n', 'ctx_acc',      { type: 'chain_edge' });
+
+  // ---- LAYER 3: Template type category compounds (inside step_template) ----
+  const categories = [
+    { id: 'cat_primitive',   label: 'Primitive',   cat: 'primitive' },
+    { id: 'cat_model',       label: 'Model',       cat: 'model' },
+    { id: 'cat_transform',   label: 'Transform',   cat: 'transform' },
+    { id: 'cat_composition', label: 'Composition', cat: 'composition' },
+    { id: 'cat_external',    label: 'External',    cat: 'external' },
+    { id: 'cat_control',     label: 'Control',     cat: 'control' },
+  ];
+
+  categories.forEach(c => {
+    n(c.id, {
+      label: c.label,
+      parent: 'step_template',
+      type: 'category_compound',
+      category: c.cat,
+      layer: 3,
+    });
+  });
+
+  // Template type nodes inside category compounds
+  Object.entries(TEMPLATE_TYPES).forEach(([key, t]) => {
+    const catId = 'cat_' + t.category;
+    n('tt_' + key, {
+      label: t.label,
+      parent: catId,
+      type: 'template_type',
+      category: t.category,
+      desc: t.desc,
+      templateKey: key,
+      layer: 3,
+    });
+  });
+
+  return elements;
+}
+
+
+// ============================================================
+// CYTOSCAPE STYLESHEET
+// ============================================================
+
+const style = [
+  // --- Default node ---
+  {
+    selector: 'node',
+    style: {
+      'label': 'data(label)',
+      'text-valign': 'center',
+      'text-halign': 'center',
+      'font-family': 'system-ui, sans-serif',
+      'font-size': '12px',
+      'color': '#e5e7eb',
+      'text-wrap': 'wrap',
+      'text-max-width': '120px',
+      'background-color': '#1f2937',
+      'border-width': 1,
+      'border-color': '#374151',
+      'shape': 'roundrectangle',
+      'width': 'label',
+      'height': 'label',
+      'padding': '12px',
+    }
+  },
+
+  // --- Compound root (sys_query) ---
+  {
+    selector: 'node[type="compound_root"]',
+    style: {
+      'background-color': 'rgba(17,24,39,0.6)',
+      'border-width': 2,
+      'border-color': '#6366f1',
+      'border-style': 'solid',
+      'text-valign': 'top',
+      'text-halign': 'center',
+      'font-size': '16px',
+      'font-weight': 'bold',
+      'color': '#a5b4fc',
+      'padding': '24px',
+      'text-margin-y': '-8px',
+    }
+  },
+
+  // --- Expandable compound ---
+  {
+    selector: 'node[type="compound_expandable"]',
+    style: {
+      'background-color': 'rgba(30,41,59,0.5)',
+      'border-width': 2,
+      'border-color': '#475569',
+      'border-style': 'dashed',
+      'text-valign': 'top',
+      'text-halign': 'center',
+      'font-size': '13px',
+      'font-weight': '600',
+      'color': '#94a3b8',
+      'padding': '20px',
+      'text-margin-y': '-6px',
+      'min-width': '100px',
+      'min-height': '40px',
+    }
+  },
+
+  // --- Trigger nodes ---
+  {
+    selector: 'node[type="trigger"]',
+    style: {
+      'background-color': '#1e1b4b',
+      'border-width': 2,
+      'border-color': '#818cf8',
+      'shape': 'roundrectangle',
+      'font-size': '11px',
+      'color': '#c7d2fe',
+      'padding': '10px',
+    }
+  },
+
+  // --- Schema blocks ---
+  {
+    selector: 'node[type="schema_block"]',
+    style: {
+      'background-color': '#1f2937',
+      'border-width': 1,
+      'border-color': '#4b5563',
+      'font-size': '11px',
+      'color': '#d1d5db',
+      'padding': '10px',
+    }
+  },
+
+  // --- Step field nodes ---
+  {
+    selector: 'node[type="step_field"]',
+    style: {
+      'background-color': '#1e293b',
+      'border-width': 1,
+      'border-color': '#475569',
+      'font-size': '12px',
+      'font-weight': '600',
+      'color': '#e2e8f0',
+      'padding': '8px',
+    }
+  },
+
+  // --- Step chain nodes ---
+  {
+    selector: 'node[type="step_chain"]',
+    style: {
+      'background-color': '#0f172a',
+      'border-width': 1,
+      'border-color': '#334155',
+      'font-size': '11px',
+      'color': '#64748b',
+      'padding': '6px',
+      'width': '50px',
+      'height': '30px',
+    }
+  },
+
+  // --- ctx accumulator ---
+  {
+    selector: 'node[type="ctx_node"]',
+    style: {
+      'background-color': '#064e3b',
+      'border-width': 2,
+      'border-color': '#10b981',
+      'font-size': '13px',
+      'font-weight': 'bold',
+      'color': '#6ee7b7',
+      'padding': '10px',
+    }
+  },
+
+  // --- Category compounds ---
+  {
+    selector: 'node[type="category_compound"]',
+    style: {
+      'text-valign': 'top',
+      'text-halign': 'center',
+      'font-size': '11px',
+      'font-weight': '600',
+      'text-transform': 'uppercase',
+      'padding': '16px',
+      'border-width': 1,
+      'border-style': 'solid',
+      'text-margin-y': '-4px',
+    }
+  },
+  // Category-specific colors
+  { selector: 'node[category="primitive"]',   style: { 'background-color': CATEGORY_COLORS.primitive.tint,   'border-color': CATEGORY_COLORS.primitive.border,   'color': CATEGORY_COLORS.primitive.text } },
+  { selector: 'node[category="model"]',       style: { 'background-color': CATEGORY_COLORS.model.tint,       'border-color': CATEGORY_COLORS.model.border,       'color': CATEGORY_COLORS.model.text } },
+  { selector: 'node[category="transform"]',   style: { 'background-color': CATEGORY_COLORS.transform.tint,   'border-color': CATEGORY_COLORS.transform.border,   'color': CATEGORY_COLORS.transform.text } },
+  { selector: 'node[category="composition"]', style: { 'background-color': CATEGORY_COLORS.composition.tint, 'border-color': CATEGORY_COLORS.composition.border, 'color': CATEGORY_COLORS.composition.text } },
+  { selector: 'node[category="external"]',    style: { 'background-color': CATEGORY_COLORS.external.tint,    'border-color': CATEGORY_COLORS.external.border,    'color': CATEGORY_COLORS.external.text } },
+  { selector: 'node[category="control"]',     style: { 'background-color': CATEGORY_COLORS.control.tint,     'border-color': CATEGORY_COLORS.control.border,     'color': CATEGORY_COLORS.control.text } },
+
+  // --- Template type nodes ---
+  {
+    selector: 'node[type="template_type"]',
+    style: {
+      'font-size': '10px',
+      'font-family': "'SF Mono', 'Fira Code', monospace",
+      'padding': '8px',
+      'cursor': 'pointer',
+    }
+  },
+  { selector: 'node[type="template_type"][category="primitive"]',   style: { 'background-color': CATEGORY_COLORS.primitive.bg,   'border-color': CATEGORY_COLORS.primitive.border,   'color': CATEGORY_COLORS.primitive.text } },
+  { selector: 'node[type="template_type"][category="model"]',       style: { 'background-color': CATEGORY_COLORS.model.bg,       'border-color': CATEGORY_COLORS.model.border,       'color': CATEGORY_COLORS.model.text } },
+  { selector: 'node[type="template_type"][category="transform"]',   style: { 'background-color': CATEGORY_COLORS.transform.bg,   'border-color': CATEGORY_COLORS.transform.border,   'color': CATEGORY_COLORS.transform.text } },
+  { selector: 'node[type="template_type"][category="composition"]', style: { 'background-color': CATEGORY_COLORS.composition.bg, 'border-color': CATEGORY_COLORS.composition.border, 'color': CATEGORY_COLORS.composition.text } },
+  { selector: 'node[type="template_type"][category="external"]',    style: { 'background-color': CATEGORY_COLORS.external.bg,    'border-color': CATEGORY_COLORS.external.border,    'color': CATEGORY_COLORS.external.text } },
+  { selector: 'node[type="template_type"][category="control"]',     style: { 'background-color': CATEGORY_COLORS.control.bg,     'border-color': CATEGORY_COLORS.control.border,     'color': CATEGORY_COLORS.control.text } },
+
+  // --- Hidden nodes (collapsed) ---
+  {
+    selector: 'node.hidden',
+    style: {
+      'display': 'none',
+    }
+  },
+
+  // --- Edges ---
+  {
+    selector: 'edge',
+    style: {
+      'width': 1.5,
+      'line-color': '#4b5563',
+      'target-arrow-color': '#4b5563',
+      'target-arrow-shape': 'triangle',
+      'arrow-scale': 0.8,
+      'curve-style': 'bezier',
+      'font-size': '9px',
+      'color': '#6b7280',
+      'text-background-color': '#111827',
+      'text-background-opacity': 0.9,
+      'text-background-padding': '2px',
+    }
+  },
+  {
+    selector: 'edge[label]',
+    style: {
+      'label': 'data(label)',
+    }
+  },
+  {
+    selector: 'edge[type="trigger_edge"]',
+    style: {
+      'line-color': '#818cf8',
+      'target-arrow-color': '#818cf8',
+      'line-style': 'dashed',
+      'width': 1.5,
+    }
+  },
+  {
+    selector: 'edge[type="flow_edge"]',
+    style: {
+      'line-color': '#6366f1',
+      'target-arrow-color': '#6366f1',
+      'width': 2,
+    }
+  },
+  {
+    selector: 'edge[type="step_flow"]',
+    style: {
+      'line-color': '#475569',
+      'target-arrow-color': '#475569',
+      'width': 1.5,
+    }
+  },
+  {
+    selector: 'edge[type="chain_edge"]',
+    style: {
+      'line-color': '#334155',
+      'target-arrow-color': '#334155',
+      'line-style': 'dotted',
+      'width': 1,
+    }
+  },
+
+  // Edges connected to hidden nodes
+  {
+    selector: 'edge.hidden',
+    style: { 'display': 'none' }
+  },
+
+  // Hover effects
+  {
+    selector: 'node:active',
+    style: { 'overlay-opacity': 0.08 }
+  },
+  {
+    selector: 'node[type="template_type"]:active',
+    style: { 'overlay-opacity': 0.15 }
+  },
+];
+
+
+// ============================================================
+// INITIALIZATION
+// ============================================================
+
+// Track expansion state
+const expansionState = {
+  steps: false,
+  templates: false,
+};
+
+// Layer 2 node IDs (step anatomy)
+const LAYER2_IDS = ['step_name', 'step_template', 'step_value', 'step_chain_1', 'step_chain_2', 'step_chain_n', 'ctx_acc'];
+
+// Layer 3 node IDs (template types + category compounds)
+const LAYER3_CATEGORY_IDS = ['cat_primitive', 'cat_model', 'cat_transform', 'cat_composition', 'cat_external', 'cat_control'];
+const LAYER3_TYPE_IDS = Object.keys(TEMPLATE_TYPES).map(k => 'tt_' + k);
+const LAYER3_IDS = [...LAYER3_CATEGORY_IDS, ...LAYER3_TYPE_IDS];
+
+// All collapsible IDs
+const ALL_INNER_IDS = [...LAYER2_IDS, ...LAYER3_IDS];
+
+// Edges that connect to inner nodes
+function getEdgesForNodes(cy, nodeIds) {
+  const idSet = new Set(nodeIds);
+  return cy.edges().filter(e => idSet.has(e.source().id()) || idSet.has(e.target().id()));
+}
+
+const cy = cytoscape({
+  container: document.getElementById('cy'),
+  elements: buildElements(),
+  style: style,
+  layout: { name: 'preset' }, // We'll run layout manually
+  wheelSensitivity: 0.3,
+  minZoom: 0.15,
+  maxZoom: 3,
+});
+
+// Start collapsed: hide layers 2 and 3
+ALL_INNER_IDS.forEach(id => {
+  const node = cy.getElementById(id);
+  if (node.length) node.addClass('hidden');
+});
+getEdgesForNodes(cy, ALL_INNER_IDS).addClass('hidden');
+
+// Run initial layout
+runLayout();
+
+// ============================================================
+// LAYOUT
+// ============================================================
+
+function runLayout(fit = true) {
+  // Get visible nodes only
+  const visibleNodes = cy.nodes().not('.hidden');
+  const visibleEdges = cy.edges().not('.hidden');
+
+  const layout = cy.elements().not('.hidden').layout({
+    name: 'dagre',
+    rankDir: 'LR',
+    nodeSep: 30,
+    rankSep: 60,
+    edgeSep: 20,
+    padding: 40,
+    fit: fit,
+    animate: true,
+    animationDuration: 400,
+    animationEasing: 'ease-in-out-cubic',
+  });
+  layout.run();
+}
+
+
+// ============================================================
+// EXPAND / COLLAPSE
+// ============================================================
+
+function toggleSteps() {
+  expansionState.steps = !expansionState.steps;
+
+  if (expansionState.steps) {
+    // Show layer 2
+    LAYER2_IDS.forEach(id => cy.getElementById(id).removeClass('hidden'));
+    getEdgesForNodes(cy, LAYER2_IDS).removeClass('hidden');
+  } else {
+    // Hide layer 2 and 3
+    ALL_INNER_IDS.forEach(id => cy.getElementById(id).addClass('hidden'));
+    getEdgesForNodes(cy, ALL_INNER_IDS).addClass('hidden');
+    expansionState.templates = false;
+  }
+
+  runLayout();
+}
+
+function toggleTemplates() {
+  expansionState.templates = !expansionState.templates;
+
+  if (expansionState.templates) {
+    LAYER3_IDS.forEach(id => cy.getElementById(id).removeClass('hidden'));
+    getEdgesForNodes(cy, LAYER3_IDS).removeClass('hidden');
+  } else {
+    LAYER3_IDS.forEach(id => cy.getElementById(id).addClass('hidden'));
+    getEdgesForNodes(cy, LAYER3_IDS).addClass('hidden');
+  }
+
+  runLayout();
+}
+
+
+// ============================================================
+// CLICK HANDLERS
+// ============================================================
+
+cy.on('tap', 'node[type="compound_expandable"]', function(evt) {
+  const node = evt.target;
+  if (node.id() === 'steps_compound') {
+    toggleSteps();
+  } else if (node.id() === 'step_template') {
+    if (!expansionState.steps) return; // Must expand steps first
+    toggleTemplates();
+  }
+});
+
+// ============================================================
+// TIPPY TOOLTIPS
+// ============================================================
+
+// Utility: build field HTML for template type popovers
+function buildFieldsHTML(templateKey) {
+  const fields = TEMPLATE_FIELD_MAP[templateKey];
+  if (!fields) return '<p style="color:#9ca3af;">No field details available.</p>';
+
+  let html = '';
+  fields.forEach(f => {
+    const icon = f.injectable ? '<span style="color:#10b981;">&#9889;</span>' : '<span style="color:#6b7280;">&#128274;</span>';
+    const dots = f.sources.map(s => {
+      const c = SOURCE_COLORS[s] || '#6b7280';
+      return `<span class="source-dot" style="background:${c};" title="${s}"></span>`;
+    }).join('');
+
+    html += `
+      <div class="field-row">
+        <span class="field-icon">${icon}</span>
+        <span class="field-name">${f.name}</span>
+        <span class="field-desc">${f.desc}</span>
+      </div>
+      <div class="source-dots" style="margin-left:22px;margin-bottom:6px;">${dots}</div>
+    `;
+  });
+  return html;
+}
+
+// Create tippy for nodes with descriptions
+function makeTippy(node, content) {
+  const ref = node.popperRef();
+  const tip = tippy(document.createElement('div'), {
+    getReferenceClientRect: ref.getBoundingClientRect,
+    content: content,
+    trigger: 'manual',
+    placement: 'right',
+    allowHTML: true,
+    arrow: true,
+    theme: 'query',
+    interactive: true,
+    appendTo: document.body,
+    maxWidth: 380,
+    hideOnClick: true,
+  });
+  return tip;
+}
+
+// Show description tooltip on hover for nodes that have desc
+const tippyInstances = new Map();
+
+cy.on('mouseover', 'node[desc]', function(evt) {
+  const node = evt.target;
+  if (node.hasClass('hidden')) return;
+  if (node.data('type') === 'template_type') return; // handled by click
+
+  const id = node.id();
+  if (!tippyInstances.has(id)) {
+    const desc = node.data('desc').replace(/\n/g, '<br>');
+    const tip = makeTippy(node, `<div style="font-size:11px;color:#d1d5db;">${desc}</div>`);
+    tippyInstances.set(id, tip);
+  }
+  tippyInstances.get(id).show();
+});
+
+cy.on('mouseout', 'node[desc]', function(evt) {
+  const node = evt.target;
+  if (node.data('type') === 'template_type') return;
+  const id = node.id();
+  if (tippyInstances.has(id)) {
+    tippyInstances.get(id).hide();
+  }
+});
+
+// Template type click: show field details
+let activeTemplateTippy = null;
+
+cy.on('tap', 'node[type="template_type"]', function(evt) {
+  if (activeTemplateTippy) {
+    activeTemplateTippy.hide();
+    activeTemplateTippy.destroy();
+    activeTemplateTippy = null;
+  }
+
+  const node = evt.target;
+  const key = node.data('templateKey');
+  const t = TEMPLATE_TYPES[key];
+  const cat = CATEGORY_COLORS[t.category];
+
+  let content = `
+    <h4 style="color:${cat.text};">${t.label}</h4>
+    <p style="color:#9ca3af;font-size:11px;margin-bottom:8px;">${t.desc}</p>
+    <div style="font-size:10px;text-transform:uppercase;color:#6b7280;margin-bottom:6px;letter-spacing:0.05em;">Value Fields</div>
+    ${buildFieldsHTML(key)}
+    <div style="margin-top:8px;font-size:10px;color:#6b7280;">
+      &#9889; = injectable (dynamic)&nbsp;&nbsp;&#128274; = static
+    </div>
+  `;
+
+  const tip = makeTippy(node, content);
+  tip.show();
+  activeTemplateTippy = tip;
+});
+
+// Hide template tippy on background click
+cy.on('tap', function(evt) {
+  if (evt.target === cy && activeTemplateTippy) {
+    activeTemplateTippy.hide();
+    activeTemplateTippy.destroy();
+    activeTemplateTippy = null;
+  }
+});
+
+
+// ============================================================
+// GLOBAL CONTROLS
+// ============================================================
+
+function resetView() {
+  cy.fit(undefined, 40);
+}
+
+function expandAll() {
+  if (!expansionState.steps) toggleSteps();
+  // Give layout time to settle, then expand templates
+  setTimeout(() => {
+    if (!expansionState.templates) toggleTemplates();
+  }, 500);
+}
+
+function collapseAll() {
+  if (expansionState.templates) toggleTemplates();
+  setTimeout(() => {
+    if (expansionState.steps) toggleSteps();
+  }, 500);
+}
+
+// ============================================================
+// POPPER REF EXTENSION (required for tippy integration)
+// ============================================================
+
+// Cytoscape popper reference for tippy
+(function() {
+  if (typeof cytoscape === 'undefined') return;
+  cytoscape('core', 'popperRef', function() { return this; });
+  cytoscape('collection', 'popperRef', function() {
+    const node = this[0];
+    return {
+      getBoundingClientRect: () => {
+        const bb = node.renderedBoundingBox();
+        const cyContainer = node.cy().container().getBoundingClientRect();
+        return {
+          top: bb.y1 + cyContainer.top,
+          left: bb.x1 + cyContainer.left,
+          bottom: bb.y2 + cyContainer.top,
+          right: bb.x2 + cyContainer.left,
+          width: bb.w,
+          height: bb.h,
+          x: bb.x1 + cyContainer.left,
+          y: bb.y1 + cyContainer.top,
+        };
+      }
+    };
+  });
+})();
+
+</script>
+</body>
+</html>

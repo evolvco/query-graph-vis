@@ -1,0 +1,900 @@
+{
+  "modelQueryPatterns": {
+    "services": {
+      "findOne": {
+        "description": "Returns a single record matching the where clause, or null if not found",
+        "requiredFields": ["model", "service"],
+        "optionalFields": ["where", "select", "populate", "sort"],
+        "outputType": "object | null",
+        "example": {
+          "queryDefinition": {
+            "name": "result",
+            "template": "model-query",
+            "value": {
+              "model": "role",
+              "service": "findOne",
+              "where": { "name": "SuperAdmin" }
+            }
+          },
+          "resolvedOutput": {
+            "result": { "id": "67228618443e7649de4a7ff3", "name": "SuperAdmin", "perms": ["t4mxtXPkLymXJAuRzQuD7"] }
+          }
+        },
+        "nullCase": {
+          "description": "Returns null when no record matches",
+          "example": {
+            "where": { "name": "NonExistentRole" },
+            "resolvedOutput": { "result": null }
+          }
+        }
+      },
+      "find": {
+        "description": "Returns an array of records matching the where clause. Returns all records if no where clause.",
+        "requiredFields": ["model", "service"],
+        "optionalFields": ["where", "select", "populate", "sort", "limit", "skip", "distinct", "vo"],
+        "outputType": "array",
+        "example": {
+          "queryDefinition": {
+            "name": "result",
+            "template": "model-query",
+            "value": {
+              "model": "role",
+              "service": "find",
+              "limit": 2
+            }
+          },
+          "resolvedOutput": {
+            "result": [
+              { "id": "2CVKTBAdYgBPTbLfZD0XHd", "name": "AccountManagers" },
+              { "id": "1wg4KJ2lFe2RFyYQFR5u60", "name": "Recruiters" }
+            ]
+          }
+        }
+      },
+      "count": {
+        "description": "Returns the number of records matching the where clause",
+        "requiredFields": ["model", "service"],
+        "optionalFields": ["where"],
+        "outputType": "number",
+        "example": {
+          "queryDefinition": {
+            "name": "result",
+            "template": "model-query",
+            "value": {
+              "model": "role",
+              "service": "count"
+            }
+          },
+          "resolvedOutput": { "result": 8 }
+        },
+        "withWhere": {
+          "queryDefinition": {
+            "value": { "model": "role", "service": "count", "where": { "name": "SuperAdmin" } }
+          },
+          "resolvedOutput": { "result": 1 }
+        }
+      },
+      "create": {
+        "description": "Creates a new record with the provided data. Returns the created record.",
+        "requiredFields": ["model", "service", "data"],
+        "optionalFields": [],
+        "outputType": "object (created record)",
+        "example": {
+          "queryDefinition": {
+            "name": "newRole",
+            "template": "model-query",
+            "value": {
+              "model": "role",
+              "service": "create",
+              "data": { "name": "_TestRole", "description": "Test" }
+            }
+          },
+          "resolvedOutput": {
+            "newRole": { "id": "42Jy9GAHu0FZDbdg6XrBMG", "name": "_TestRole", "description": "Test", "perms": [] }
+          }
+        },
+        "dataFromPriorStep": {
+          "description": "data can reference a prior step using {{stepName}} template string",
+          "example": {
+            "q": [
+              { "name": "payload", "template": "object", "value": { "name": "FromPriorStep" } },
+              { "name": "created", "template": "model-query", "value": { "model": "role", "service": "create", "data": "{{payload}}" } }
+            ]
+          },
+          "notes": "Schema validation rejects data as string — this pattern works at runtime via older queries or direct DB insertion but fails schema validation on create API"
+        }
+      },
+      "update": {
+        "description": "Updates an existing record. Requires either 'id' or 'where' to identify the record, plus 'data' with fields to update. Returns the updated record.",
+        "requiredFields": ["model", "service", "data"],
+        "requiresOneOf": ["id", "where"],
+        "optionalFields": [],
+        "outputType": "object (updated record)",
+        "byIdExample": {
+          "queryDefinition": {
+            "name": "updated",
+            "template": "model-query",
+            "value": {
+              "model": "role",
+              "service": "update",
+              "id": "{{priorStep.id}}",
+              "data": { "description": "Updated description" }
+            }
+          }
+        },
+        "byWhereExample": {
+          "queryDefinition": {
+            "name": "updated",
+            "template": "model-query",
+            "value": {
+              "model": "role",
+              "service": "update",
+              "where": { "name": "SuperAdmin" },
+              "data": { "description": "Updated via where" }
+            }
+          }
+        }
+      },
+      "delete": {
+        "description": "Deletes a record. Requires either 'id' or 'where' to identify the record. Returns the deleted record.",
+        "requiredFields": ["model", "service"],
+        "requiresOneOf": ["id", "where"],
+        "optionalFields": [],
+        "outputType": "object (deleted record)",
+        "example": {
+          "queryDefinition": {
+            "name": "deleted",
+            "template": "model-query",
+            "value": {
+              "model": "role",
+              "service": "delete",
+              "where": { "name": "_TestRole" }
+            }
+          },
+          "resolvedOutput": {
+            "deleted": { "id": "42Jy9GAHu0FZDbdg6XrBMG", "name": "_TestRole" }
+          }
+        }
+      },
+      "updateMany": {
+        "description": "Bulk updates all records matching the where clause. Returns an array of updated records.",
+        "requiredFields": ["model", "service", "where", "data"],
+        "optionalFields": [],
+        "outputType": "array (updated records)",
+        "example": {
+          "queryDefinition": {
+            "name": "result",
+            "template": "model-query",
+            "value": {
+              "model": "role",
+              "service": "updateMany",
+              "where": { "name": "_TQ_WriteTestRole" },
+              "data": { "description": "Bulk updated desc" }
+            }
+          },
+          "resolvedOutput": {
+            "result": [{ "id": "...", "name": "_TQ_WriteTestRole", "description": "Bulk updated desc" }]
+          }
+        }
+      },
+      "patchMany": {
+        "description": "Applies JSON Patch operations to all records matching the where clause. Returns an array of patched records.",
+        "requiredFields": ["model", "service", "where", "data"],
+        "optionalFields": [],
+        "outputType": "array (patched records)",
+        "dataFormat": "JSON Patch array: [{op, path, value}]",
+        "example": {
+          "queryDefinition": {
+            "name": "result",
+            "template": "model-query",
+            "value": {
+              "model": "role",
+              "service": "patchMany",
+              "where": { "name": "_TQ_WriteTestRole" },
+              "data": [{ "op": "replace", "path": "/description", "value": "Patched desc" }]
+            }
+          },
+          "resolvedOutput": {
+            "result": [{ "id": "...", "name": "_TQ_WriteTestRole", "description": "Patched desc" }]
+          }
+        },
+        "supportedOps": ["replace", "add", "remove"]
+      }
+    },
+    "templateAliases": {
+      "description": "Several template type names are schema aliases that all resolve to the same model-query runtime behavior. They exist for semantic clarity in the UI/editor.",
+      "aliases": {
+        "model-query": "Generic model query — the primary template type",
+        "meta-model": "Semantically indicates querying the 'meta' collection for a metamodel definition",
+        "meta-model-parameter": "Like meta-model but indicates the model name comes from an input parameter",
+        "model-records": "Semantically indicates fetching records from a model",
+        "model-records-parameter": "Like model-records but the model name comes from an input parameter (use :model in model field)",
+        "single-record": "Semantically indicates fetching a single record (findOne)",
+        "list-meta-models": "Semantically indicates listing metamodel definitions"
+      },
+      "runtimeBehavior": "All resolve identically through buildModelOperation — the template name is only used for schema validation and UI hints"
+    },
+    "wherePatterns": {
+      "literalMatch": {
+        "description": "Direct value match",
+        "example": { "name": "SuperAdmin" },
+        "works": true
+      },
+      "templateParamDoubleCurly": {
+        "description": "Resolves {{paramName}} from input_schema params or prior step output using nunjucks in where clause",
+        "example": { "name": "{{roleName}}" },
+        "resolvesWith": "?roleName=Guest",
+        "works": true,
+        "notes": "Uses nunjucks.renderString in buildWhereClause — supports any nunjucks expression"
+      },
+      "colonParam": {
+        "description": "The :param syntax in where clause ONLY works for :model — it replaces ':model' with pars.model. Other :paramName values do NOT work in where.",
+        "example": { "name": ":model" },
+        "works": "only for :model",
+        "notes": "buildWhereClause only does .replace(':model', pars.model). For other params, use {{paramName}} syntax."
+      },
+      "colonParamInModelField": {
+        "description": "The :model syntax in the model field works for the special 'model' parameter",
+        "example": { "model": ":model", "service": "find" },
+        "works": true,
+        "notes": "buildModelOperation does .replace(/:model/g, pars.model)"
+      },
+      "nestedOperator": {
+        "description": "MongoDB query operators work in where (e.g., $in, $gt, etc.)",
+        "example": { "name": { "$in": ["role", "perm", "user"] } },
+        "works": true
+      },
+      "priorStepReference": {
+        "description": "Reference a prior step's output field in where using {{stepName.field}}",
+        "example": { "id": "{{role.id}}" },
+        "works": true,
+        "notes": "Resolved via nunjucks.renderString in buildWhereClause"
+      }
+    },
+    "selectPatterns": {
+      "schemaFormat": {
+        "description": "Schema requires select as string array: [\"name\", \"email\"]",
+        "works": "VALIDATION_ONLY",
+        "notes": "Schema validates select as array, but runtime code in read.ts converts it: 'typeof select === string ? select : empty_string'. So array select passes validation but returns ALL fields at runtime (no filtering). This is a known schema/runtime mismatch."
+      },
+      "runtimeBehavior": {
+        "description": "At runtime, select is converted to a space-separated string for Mongoose .select() call. Since the schema requires array but runtime expects string, select filtering does not work through the query API.",
+        "workaround": "Select filtering works when queries are constructed programmatically with string select values, but not through the validated API."
+      }
+    },
+    "populatePatterns": {
+      "arrayOfStrings": {
+        "description": "Simple populate by field name",
+        "example": ["perms"],
+        "works": true,
+        "notes": "Populates the referenced documents. Returns populated objects in the field."
+      },
+      "arrayOfObjects": {
+        "description": "Populate with path and nested select",
+        "example": [{ "path": "roles", "select": ["name"] }],
+        "works": true,
+        "resolvedOutput": { "roles": [{ "name": "SuperAdmin" }] },
+        "notes": "The select inside populate object DOES work (unlike top-level select)"
+      },
+      "noRefField": {
+        "description": "Populating a field with no ref has no effect — the field is returned as-is"
+      }
+    },
+    "sortPatterns": {
+      "ascending": {
+        "description": "Sort by field name ascending",
+        "example": "name",
+        "works": true
+      },
+      "descending": {
+        "description": "Sort by field name descending (prefix with -)",
+        "example": "-name",
+        "works": true
+      }
+    },
+    "distinctPatterns": {
+      "description": "Returns array of unique values for the specified field",
+      "example": { "distinct": "name" },
+      "works": true,
+      "resolvedOutput": ["AccountManagers", "Clinicians", "ComplianceManager", "Employee", "Guest", "Manager", "Recruiters", "SuperAdmin"],
+      "notes": "Used with find service. Returns sorted unique values."
+    },
+    "voPatterns": {
+      "description": "Value Object mapping — transforms each record in find results by mapping fields to new names",
+      "example": { "label": "name", "value": "id" },
+      "works": true,
+      "resolvedOutput": [
+        { "label": "AccountManagers", "value": "2CVKTBAdYgBPTbLfZD0XHd" },
+        { "label": "Recruiters", "value": "1wg4KJ2lFe2RFyYQFR5u60" }
+      ],
+      "notes": "Only works with find (array results). Each key in vo becomes the output key, each value is the source field name."
+    },
+    "dataPatterns": {
+      "inlineObject": {
+        "description": "Direct data object for create/update",
+        "example": { "name": "NewRecord", "description": "Test" },
+        "works": true
+      },
+      "templateStringReference": {
+        "description": "Reference a prior step as the data source using {{stepName}}",
+        "example": "{{payload}}",
+        "works": true,
+        "notes": "Resolves the template string to the prior step's output object. The resolveData function in write.ts handles this by traversing the context."
+      },
+      "templateFieldsInData": {
+        "description": "Template strings inside data object values are resolved via injectTemplateString",
+        "example": { "name": "{{priorStep.name}}", "count": "{{count}}" },
+        "works": true
+      },
+      "jsonPatchArray": {
+        "description": "For patchMany service, data is a JSON Patch array",
+        "example": [{ "op": "replace", "path": "/description", "value": "New value" }],
+        "works": true
+      }
+    },
+    "idPatterns": {
+      "description": "The id field in a model-query step identifies a specific record for update/delete operations",
+      "templateString": {
+        "description": "Can reference a prior step's id via template string",
+        "example": "{{role.id}}",
+        "works": true
+      },
+      "literal": {
+        "description": "Can be a literal string ID",
+        "example": "67228618443e7649de4a7ff3",
+        "works": true
+      }
+    }
+  },
+  "templateTypePatterns": {
+    "string": {
+      "description": "Produces a string value. Supports template interpolation.",
+      "valueType": "string",
+      "valueFormats": [
+        {
+          "name": "literal",
+          "example": "Hello World",
+          "resolvedOutput": "Hello World"
+        },
+        {
+          "name": "paramInterpolation",
+          "example": "Hello {{who}}",
+          "resolvedWith": "?who=Brooks",
+          "resolvedOutput": "Hello Brooks",
+          "mechanism": "injectTemplateString detects {{ }} and uses nunjucks.renderString"
+        },
+        {
+          "name": "configAccess",
+          "example": "App: {{config.name}}",
+          "resolvedOutput": "App: evolv-server",
+          "notes": "config object (minus secrets) is available in template context"
+        },
+        {
+          "name": "mathFunction",
+          "example": "{{Math.floor(5.7)}}",
+          "resolvedOutput": "5",
+          "notes": "Math object is available in template context. Returns string since template is a string."
+        },
+        {
+          "name": "dateFunction",
+          "example": "Today: {{Date()}}",
+          "resolvedOutput": "Today: Wed Mar 25 2026 16:16:39 GMT-0400 (Eastern Daylight Time)",
+          "notes": "Date constructor is available in template context"
+        },
+        {
+          "name": "priorStepReference",
+          "example": "Count: {{roleCount}}",
+          "notes": "References prior step output. For objects, nunjucks will render the object representation."
+        }
+      ],
+      "colonSyntax": {
+        "description": "Strings starting with : are treated as param lookups via injectTemplateString",
+        "example": ":paramName",
+        "notes": "Returns the raw value from params (not string-coerced). Only works as the entire string value, not inline."
+      }
+    },
+    "number": {
+      "description": "Produces a literal number value",
+      "valueType": "number",
+      "example": {
+        "queryDefinition": { "name": "count", "template": "number", "value": 42 },
+        "resolvedOutput": { "count": 42 }
+      }
+    },
+    "object": {
+      "description": "Produces an object value. Nested template strings in values are recursively resolved.",
+      "valueType": "object",
+      "examples": [
+        {
+          "name": "literal",
+          "queryDefinition": { "name": "data", "template": "object", "value": { "key": "value", "nested": { "a": 1 } } },
+          "resolvedOutput": { "data": { "key": "value", "nested": { "a": 1 } } }
+        },
+        {
+          "name": "withTemplateStrings",
+          "queryDefinition": { "name": "data", "template": "object", "value": { "location": "{{city}}", "static": "test" } },
+          "resolvedWith": "?city=Portland",
+          "resolvedOutput": { "data": { "location": "Portland", "static": "test" } }
+        }
+      ],
+      "notes": "injectTemplateString recurses into object values, resolving any {{ }} or : prefixed strings"
+    },
+    "simple-list": {
+      "description": "Produces a literal array of strings or numbers",
+      "valueType": "array of string|number",
+      "example": {
+        "queryDefinition": { "name": "items", "template": "simple-list", "value": ["alpha", "beta", "gamma"] },
+        "resolvedOutput": { "items": ["alpha", "beta", "gamma"] }
+      }
+    },
+    "name-value-pair-list": {
+      "description": "Produces an array of {label, value} objects — useful for dropdown options",
+      "valueType": "array of {label: string, value: string}",
+      "example": {
+        "queryDefinition": {
+          "name": "options",
+          "template": "name-value-pair-list",
+          "value": [{ "label": "Option A", "value": "a" }, { "label": "Option B", "value": "b" }]
+        },
+        "resolvedOutput": { "options": [{ "label": "Option A", "value": "a" }, { "label": "Option B", "value": "b" }] }
+      }
+    },
+    "logic": {
+      "description": "Evaluates json-logic-js expressions against the current context (prior steps + params). Returns the result of the logic evaluation.",
+      "valueType": "object (json-logic expression)",
+      "builtinOperators": {
+        "arithmetic": {
+          "operators": ["+", "-", "*", "/", "%", "min", "max"],
+          "example": { "+": [1, 2, 3] },
+          "resolvedOutput": 6
+        },
+        "comparison": {
+          "operators": [">", ">=", "<", "<=", "==", "===", "!=", "!=="],
+          "example": { ">": [{ "var": "step1" }, 5] },
+          "resolvedOutput": true
+        },
+        "conditional": {
+          "operators": ["if", "?:"],
+          "example": { "if": [true, "yes", "no"] },
+          "resolvedOutput": "yes"
+        },
+        "var": {
+          "description": "Reference a variable from context (params or prior step output)",
+          "example": { "var": "x" },
+          "resolvedWith": "?x=hello",
+          "resolvedOutput": "hello"
+        },
+        "cat": {
+          "description": "String concatenation",
+          "example": { "cat": ["Hello", " ", "World"] },
+          "resolvedOutput": "Hello World"
+        },
+        "boolean": {
+          "operators": ["and", "or", "!"],
+          "example": { "and": [true, true] }
+        },
+        "array": {
+          "operators": ["in", "merge", "map", "filter", "reduce", "all", "some", "none"],
+          "notes": "Standard json-logic-js array operations"
+        }
+      },
+      "customOperators": {
+        "spread": {
+          "description": "Merges multiple objects into one (like Object spread)",
+          "example": { "spread": [{ "var": "a" }, { "var": "b" }] },
+          "resolvedOutput": { "x": 1, "y": 2 },
+          "notes": "Takes any number of object arguments"
+        },
+        "join": {
+          "description": "Joins values with a delimiter",
+          "example": { "join": [", ", "a", "b", "c"] },
+          "resolvedOutput": "a, b, c",
+          "notes": "First argument is delimiter, rest are values to join"
+        },
+        "without": {
+          "description": "Removes specified values from an array, or specified keys from an object",
+          "arrayExample": { "without": ["a", "b", "c", "b"] },
+          "arrayOutput": ["a", "c"],
+          "objectExample": { "without": [{ "var": "obj" }, "keyToRemove"] },
+          "notes": "For arrays: filters out matching values. For objects: deletes specified keys."
+        },
+        "toLowerCase": {
+          "description": "Converts string to lowercase",
+          "example": { "toLowerCase": "HELLO" },
+          "resolvedOutput": "hello"
+        },
+        "toUpperCase": {
+          "description": "Converts string to uppercase",
+          "example": { "toUpperCase": "hello" },
+          "resolvedOutput": "HELLO"
+        },
+        "trim": {
+          "description": "Trims whitespace from string",
+          "example": { "trim": "  hello  " },
+          "resolvedOutput": "hello"
+        },
+        "replace": {
+          "description": "Replaces all occurrences of substrings. Takes string + array of [search, replacement] pairs.",
+          "example": { "replace": ["hello world", ["world", "universe"]] },
+          "resolvedOutput": "hello universe",
+          "notes": "Uses String.replaceAll. Can take multiple [search, replace] pairs."
+        },
+        "substring": {
+          "description": "Extracts substring by start and end index",
+          "example": { "substring": ["hello world", 0, 5] },
+          "resolvedOutput": "hello"
+        },
+        "notEmpty": {
+          "description": "Returns true if value is truthy and (for objects) has keys",
+          "trueExample": { "notEmpty": "hello" },
+          "falseExample": { "notEmpty": "" },
+          "notes": "Returns false for: null, undefined, empty string, empty object. Returns true for non-empty strings, non-empty objects."
+        },
+        "Math": {
+          "description": "Access to JavaScript Math object",
+          "example": { "Math": ["floor", 5.7] },
+          "notes": "Registered as custom operation 'Math'"
+        }
+      }
+    },
+    "json-query": {
+      "description": "Evaluates a jsonquery expression (from @jsonquerylang/jsonquery) against the combined params + context. Useful for data transformation.",
+      "valueType": "jsonquery expression (string, array, or object)",
+      "library": "@jsonquerylang/jsonquery",
+      "examples": [
+        {
+          "name": "getByIndex",
+          "queryDefinition": {
+            "q": [
+              { "name": "roles", "template": "model-query", "value": { "model": "role", "service": "find", "limit": 3 } },
+              { "name": "first", "template": "json-query", "value": ["get", "roles", 0] }
+            ]
+          },
+          "resolvedOutput": { "first": { "id": "...", "name": "AccountManagers" } },
+          "works": true
+        },
+        {
+          "name": "pipeAndMap",
+          "queryDefinition": {
+            "value": ["pipe", ["get", "roles"], ["map", ["get", "name"]]]
+          },
+          "works": false,
+          "error": "Unsupported property \"name\"",
+          "notes": "The jsonquery library version may not support 'name' as a property accessor this way. Property access in nested records can conflict with context keys."
+        },
+        {
+          "name": "filterByValue",
+          "queryDefinition": {
+            "value": ["pipe", ["get", "roles"], ["filter", ["eq", ["get", "name"], "Guest"]]]
+          },
+          "works": false,
+          "error": "Unsupported property \"name\"",
+          "notes": "Same issue — 'name' conflicts because the full context is passed as data, and 'name' exists as a top-level key in the context"
+        }
+      ],
+      "notes": "json-query operates on the full merged {params, context} object. Top-level context keys (name, where, select, etc.) can conflict with record field names. Best for simple get/index operations on step outputs."
+    },
+    "query": {
+      "description": "Resolves another sys_query by name and returns its full context output. Enables query composition.",
+      "valueType": "string (query name)",
+      "example": {
+        "queryDefinition": { "name": "result", "template": "query", "value": "_tq_target" },
+        "resolvedOutput": {
+          "result": {
+            "count": 8,
+            "_note": "Contains the full context of the referenced query including accessToken, config etc."
+          }
+        }
+      },
+      "dynamicReference": {
+        "description": "The query name can use template strings to reference a prior step",
+        "example": { "name": "result", "template": "query", "value": "{{queryNameStep}}" }
+      },
+      "notes": "The referenced query's full context is returned (including noise keys like config, token). The parent query's params are passed through to the child query."
+    },
+    "calculation": {
+      "description": "Resolves a sys_calculation by name. Calculations are json-logic rule sets that produce computed values.",
+      "valueType": "string (calculation name)",
+      "example": { "name": "result", "template": "calculation", "value": "my-calculation-name" },
+      "notes": "Requires a sys_calculation record to exist. Not tested live — documented from code analysis."
+    },
+    "hashmatch": {
+      "description": "Resolves a sys_hash_template by name. Hash templates are used for record hashing/matching.",
+      "valueType": "string (hash template name)",
+      "example": { "name": "result", "template": "hashmatch", "value": "my-hash-template" },
+      "notes": "Requires a sys_hash_template record to exist. Not tested live — documented from code analysis."
+    },
+    "rest-service": {
+      "description": "Makes an HTTP request to an external or internal API. Supports service name lookup or direct endpoint URL.",
+      "valueType": "object with endpoint/service config",
+      "valueFields": {
+        "service": { "type": "string", "optional": true, "description": "sys_rest_service name — used to look up base_url. Falls back to REST_SERVICE_BASE_URL env var or http://localhost:3009" },
+        "endpoint": { "type": "string", "optional": true, "description": "Direct URL (alternative to service+path)" },
+        "path": { "type": "string", "optional": true, "description": "Path appended to service base_url" },
+        "method": { "type": "string", "optional": true, "default": "GET", "description": "HTTP method" },
+        "body": { "type": "object|string", "optional": true, "description": "Request body (for POST/PUT/PATCH)" },
+        "headers": { "type": "object", "optional": true, "description": "Additional headers" },
+        "timeout": { "type": "number", "optional": true, "default": 30000, "description": "Request timeout in ms" }
+      },
+      "examples": [
+        {
+          "name": "directEndpoint",
+          "queryDefinition": {
+            "name": "result",
+            "template": "rest-service",
+            "value": { "endpoint": "http://localhost:3030/api/role?limit=2", "method": "GET" }
+          },
+          "resolvedOutput": { "result": { "records": ["..."], "count": { "collection": 8, "filtered": 8 } } }
+        },
+        {
+          "name": "withServiceName",
+          "queryDefinition": {
+            "name": "result",
+            "template": "rest-service",
+            "value": { "service": "CLOUD_AI_SERVICE", "path": "/api/some-endpoint", "method": "POST", "body": { "key": "value" } }
+          },
+          "notes": "Looks up base_url from: 1) env var CLOUD_AI_SERVICE_BASE_URL, 2) sys_rest_service record, 3) default"
+        }
+      ],
+      "notes": "Auth token from the requesting user is automatically forwarded as Authorization header. Template strings in all value fields are resolved before the request."
+    },
+    "generate-token": {
+      "description": "Generates a new JWT token for a specified user ID. Returns the token string.",
+      "valueType": "string (user ID, supports template strings)",
+      "example": {
+        "q": [
+          { "name": "user", "template": "model-query", "value": { "model": "user", "service": "findOne", "where": { "username": "admin" } } },
+          { "name": "newToken", "template": "generate-token", "value": "{{user.id}}" }
+        ],
+        "resolvedOutput": { "newToken": "eyJhbGciOi..." }
+      },
+      "notes": "The user must exist. Token is signed with the server's JWT private key."
+    },
+    "break": {
+      "description": "Conditionally stops query execution. If the step named 'break' evaluates to true or the string 'break', subsequent steps are skipped.",
+      "valueType": "string | boolean",
+      "breakConditions": [
+        { "value": true, "breaks": true },
+        { "value": "break", "breaks": true },
+        { "value": false, "breaks": false }
+      ],
+      "examples": [
+        {
+          "name": "booleanBreak",
+          "q": [
+            { "name": "step1", "template": "string", "value": "before" },
+            { "name": "break", "template": "break", "value": true },
+            { "name": "step2", "template": "string", "value": "after" }
+          ],
+          "resolvedOutput": { "step1": "before", "break": true },
+          "notes": "step2 is NOT in output — execution stopped"
+        },
+        {
+          "name": "conditionalBreak",
+          "q": [
+            { "name": "cnt", "template": "model-query", "value": { "model": "role", "service": "count" } },
+            { "name": "break", "template": "logic", "value": { ">": [{ "var": "cnt" }, 100] } },
+            { "name": "roles", "template": "model-query", "value": { "model": "role", "service": "find" } }
+          ],
+          "resolvedOutput": { "cnt": 8, "break": false, "roles": ["..."] },
+          "notes": "Since cnt (8) is NOT > 100, break is false, so roles step executes"
+        },
+        {
+          "name": "stringBreak",
+          "q": [
+            { "name": "step1", "template": "string", "value": "before" },
+            { "name": "break", "template": "string", "value": "break" },
+            { "name": "step2", "template": "string", "value": "after" }
+          ],
+          "resolvedOutput": { "step1": "before", "break": "break" },
+          "notes": "String value 'break' also triggers break"
+        }
+      ],
+      "breakDetection": "buildContext checks: ctx.value === 'break' || ctx.break === 'break' || ctx.break === true"
+    }
+  },
+  "contextFlowPatterns": {
+    "stepChaining": {
+      "description": "Steps execute sequentially. Each step's output is added to the context and available to subsequent steps via template strings.",
+      "mechanism": "buildContext iterates steps with for-await. After each step, ctx[step.name] = result. Subsequent steps access via {{stepName}} or {{stepName.field}}.",
+      "examples": [
+        {
+          "name": "basicChaining",
+          "q": [
+            { "name": "role", "template": "model-query", "value": { "model": "role", "service": "findOne", "where": { "name": "SuperAdmin" } } },
+            { "name": "permCount", "template": "model-query", "value": { "model": "perm", "service": "count", "where": { "_id": "{{role.perms}}" } } }
+          ],
+          "resolvedOutput": { "role": { "id": "...", "name": "SuperAdmin", "perms": ["..."] }, "permCount": 1 }
+        },
+        {
+          "name": "stepIdInWhere",
+          "q": [
+            { "name": "role", "template": "model-query", "value": { "model": "role", "service": "findOne", "where": { "name": "SuperAdmin" } } },
+            { "name": "samRole", "template": "model-query", "value": { "model": "role", "service": "findOne", "where": { "id": "{{role.id}}" } } }
+          ],
+          "resolvedOutput": { "role": { "id": "67228618443e7649de4a7ff3" }, "samRole": { "id": "67228618443e7649de4a7ff3" } }
+        },
+        {
+          "name": "logicWithPriorSteps",
+          "q": [
+            { "name": "roleCount", "template": "model-query", "value": { "model": "role", "service": "count" } },
+            { "name": "doubled", "template": "logic", "value": { "*": [{ "var": "roleCount" }, 2] } }
+          ],
+          "resolvedOutput": { "roleCount": 8, "doubled": 16 }
+        }
+      ]
+    },
+    "populateAndAccess": {
+      "description": "When a step populates a reference field, subsequent steps can access the populated object's nested fields.",
+      "example": {
+        "q": [
+          { "name": "role", "template": "model-query", "value": { "model": "role", "service": "findOne", "where": { "name": "SuperAdmin" }, "populate": ["perms"] } },
+          { "name": "permKey", "template": "string", "value": "First perm: {{role.perms}}" }
+        ],
+        "resolvedOutput": {
+          "role": { "perms": [{ "id": "...", "key": "+:*:*", "name": "grant * *" }] },
+          "permKey": "First perm: { id: '...', key: '+:*:*' ... }"
+        },
+        "notes": "When {{role.perms}} resolves to an object/array, nunjucks renders it as a string representation. For accessing specific nested fields, use {{role.perms.0.key}} (array index + field) — though this depends on nunjucks resolving correctly."
+      }
+    },
+    "breakPattern": {
+      "description": "The break pattern allows conditional early exit from query execution",
+      "mechanism": "At the top of each iteration, buildContext checks: if ctx.value === 'break' || ctx.break === 'break' || ctx.break === true, it breaks the loop.",
+      "keyConstraint": "The step MUST be named 'break' (or set ctx.break). Using a different step name won't trigger the break.",
+      "commonPattern": [
+        { "name": "condition", "template": "model-query", "value": { "model": "some_model", "service": "count", "where": {} } },
+        { "name": "break", "template": "logic", "value": { "==": [{ "var": "condition" }, 0] } },
+        { "name": "expensiveStep", "template": "model-query", "value": { "model": "some_model", "service": "find" } }
+      ],
+      "notes": "Break prevents subsequent steps from executing but doesn't prevent the current step's output from being included."
+    },
+    "builtinFunctions": {
+      "description": "Functions available in template string context for use in {{ }} expressions",
+      "functions": {
+        "Math": {
+          "description": "JavaScript Math object",
+          "examples": ["{{Math.floor(5.7)}}", "{{Math.ceil(3.2)}}", "{{Math.round(4.5)}}"],
+          "resolvedOutput": ["5", "4", "5"],
+          "notes": "Returns string when used inside a template string. Available both in injectTemplateString and as a logic param."
+        },
+        "Date": {
+          "description": "JavaScript Date constructor",
+          "example": "{{Date()}}",
+          "resolvedOutput": "Wed Mar 25 2026 16:16:39 GMT-0400 (Eastern Daylight Time)",
+          "notes": "Returns current date as string"
+        },
+        "config": {
+          "description": "Server configuration object (secrets excluded: db, emailerPassword, secret, sqlDb, emailerUsername)",
+          "example": "{{config.name}}",
+          "resolvedOutput": "evolv-server",
+          "availableKeys": ["authStrategy", "baseUrl", "env", "host", "name", "port", "serverEnv", "version"]
+        },
+        "string": {
+          "description": "String utility functions from src/utils/string.ts",
+          "functions": {
+            "toCamelCase": { "description": "Converts string to camelCase" },
+            "toSpaceCase": { "description": "Converts string to space case" }
+          },
+          "usage": "{{string.toCamelCase('hello-world')}}"
+        }
+      }
+    },
+    "paramMerging": {
+      "description": "After all steps execute, params that weren't overwritten by steps are merged into the context",
+      "mechanism": "buildContext iterates pars keys and sets ctx[key] = pars[key] for any key not already set by a step (string params are interpolated first)",
+      "implications": [
+        "Query params from the URL (?key=value) appear in the final output",
+        "System params (name, where, select, accessToken, token, config, etc.) also appear in the output",
+        "The final output is the FULL context, not just step outputs"
+      ]
+    }
+  },
+  "inputSchemaPatterns": {
+    "description": "input_schema defines the parameters a query accepts. Keys are parameter names, values are JSON Schema-like descriptors.",
+    "stringParam": {
+      "definition": { "myParam": { "type": "string", "description": "A test parameter" } },
+      "usage": "?myParam=test_value",
+      "accessInTemplate": "{{myParam}}",
+      "resolvedOutput": "Param: test_value"
+    },
+    "numberParam": {
+      "definition": { "count": { "type": "number" } },
+      "usage": "?count=5",
+      "notes": "Query params from URL are always strings — the type hint is for documentation/UI only. At runtime, '5' is a string unless explicitly converted."
+    },
+    "modelParam": {
+      "definition": {
+        "model": {
+          "type": "string",
+          "x-meta-model": "meta",
+          "x-option-value": "name"
+        }
+      },
+      "usage": "?model=role",
+      "description": "x-meta-model and x-option-value are UI hints telling the client to render a dropdown of meta model names. At runtime, the value is just a string.",
+      "specialBehavior": "The 'model' param name has special meaning — it's used by :model substitution in the model field of model-query steps."
+    },
+    "enumParam": {
+      "definition": {
+        "status": {
+          "type": "string",
+          "enum": ["active", "inactive", "pending"]
+        }
+      },
+      "notes": "Enum is a UI hint for the client. No runtime validation is performed on resolve."
+    },
+    "xMetaExtensions": {
+      "x-meta-model": "Specifies which model to query for option values (used by UI for dropdowns)",
+      "x-option-value": "Which field from the model to use as the option value",
+      "x-option-label": "Which field to display as the option label (optional, defaults to x-option-value)"
+    }
+  },
+  "outputBehavior": {
+    "description": "The resolve endpoint returns the FULL context object, which includes step outputs, input params, and system values",
+    "systemKeys": {
+      "description": "These keys are always present in resolved output (not from user's query steps)",
+      "keys": ["accessToken", "token", "config", "string", "Math", "userObject", "name", "where", "select"]
+    },
+    "outputSchema": {
+      "description": "If the sys_query record has an output_schema, the resolved output is validated against it. If additionalProperties: false, only declared properties are returned.",
+      "notes": "This is the only way to filter the noisy output. Without output_schema, ALL context keys are returned."
+    }
+  },
+  "schemaValidation": {
+    "description": "sys_query records are validated on create/update via AJV against the query schema",
+    "validTemplateTypes": [
+      "string", "number", "simple-list", "model-query", "object", "name-value-pair-list",
+      "meta-model", "meta-model-parameter", "model-records", "model-records-parameter",
+      "single-record", "list-meta-models", "logic", "calculation", "hashmatch",
+      "query", "rest-service", "json-query", "break", "generate-token"
+    ],
+    "validServices": ["findOne", "find", "create", "update", "delete", "updateMany", "patchMany", "count", "resolve"],
+    "modelQueryFields": {
+      "required": ["model", "service"],
+      "optional": {
+        "where": "object | null",
+        "select": "array of string | null (NOTE: validated as array but runtime expects string — filtering does not work)",
+        "populate": "array of (string | object) | null",
+        "limit": "number | null",
+        "skip": "number | null",
+        "sort": "string | null",
+        "distinct": "string | null",
+        "id": "string | null",
+        "data": "object | array | null",
+        "vo": "object | null"
+      }
+    },
+    "stepFields": {
+      "required": ["name", "value", "template"],
+      "optional": ["description"]
+    },
+    "queryTopLevelFields": {
+      "required": ["id", "name", "q"],
+      "optional": ["description", "params", "tags", "input_schema", "output_schema"]
+    }
+  },
+  "knownIssuesAndGotchas": {
+    "selectDoesNotFilter": {
+      "description": "Schema validates select as array of strings, but runtime code converts it to empty string if not already a string. Result: select is accepted by validation but has no effect on output.",
+      "workaround": "Use vo (value object) to limit output fields, or use output_schema with additionalProperties: false."
+    },
+    "colonParamOnlyWorksForModel": {
+      "description": "The :paramName syntax in where clauses only replaces :model. Other :paramName values in where are NOT replaced. Use {{paramName}} for other params."
+    },
+    "jsonQueryConflicts": {
+      "description": "json-query operates on the full context object, which includes system keys like 'name', 'select', etc. These can conflict with record field names, causing errors like 'Unsupported property name'.",
+      "workaround": "Use simple get/index operations, or use logic + var to extract data before json-query."
+    },
+    "fullContextInOutput": {
+      "description": "Resolved output includes ALL context (tokens, config, params) — not just step results. Use output_schema to filter.",
+      "securityNote": "The config object includes sensitive values like jwtPrivateKey, kafkaApiSecret etc. when returned through nested query references."
+    },
+    "writeServicesInMultiStep": {
+      "description": "Write services (create, update, delete) in multi-step queries work but errors in any step cause the entire query to fail with a generic 'Error getting Document' message. The error doesn't indicate which step failed."
+    },
+    "templateStringVsNunjucks": {
+      "description": "injectTemplateString has two resolution paths: 1) {{simple.path}} resolves by dot-walking the context object directly, 2) if dot-walking returns empty, falls back to nunjucks.renderString. This means simple paths are resolved without nunjucks features (no filters, no loops)."
+    }
+  }
+}
